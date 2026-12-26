@@ -1,0 +1,32 @@
+{
+  "name": "krl-pov",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5178",
+    "build": "vite build",
+    "pack": "node tools/web/pack.mjs",
+    "start": "node tools/web/serve.mjs",
+    "preview": "npm run build && node tools/web/serve.mjs",
+    "offline": "node tools/web/offline.mjs",
+    "voice": "node tools/web/voice.mjs",
+    "test": "node tools/web/check-commute.mjs && node tools/web/check-quality.mjs && node tools/web/check-footprints.mjs && node tools/web/check-seating.mjs && node tools/web/check-grip.mjs && node tools/web/check-exterior.mjs && node tools/web/check-visitor.mjs && node tools/web/check-leaderboard.mjs && node tools/web/check-activity.mjs"
+  },
+  "dependencies": {
+    "3d-tiles-renderer": "^0.5.5",
+    "ipaddr.js": "2.5.0",
+    "three": "0.188.0",
+    "three.quarks": "^0.18.0"
+  },
+  "devDependencies": {
+    "meshoptimizer": "*",
+    "vite": "8.4.6"
+  },
+  "description": "First-person Indonesian horror on Jakarta’s last KRL train. A Three.js browser game with seven cars, Indonesian voices and English subtitles.",
+  "homepage": "https://kereta-malam-2336.airyoasis16384.chatgpt.site/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlleyBo55/kereta-malam.git"
+  }
+}

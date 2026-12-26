@@ -1,0 +1,271 @@
+[
+{
+"id": "t1",
+"who": "Sunita",
+"sex": "f",
+"height": 1.58,
+"pose": "sit_phone_two",
+"hijab": {
+"c": [
+0.32,
+0.1,
+0.09
+]
+},
+"outfit": {
+"top": {
+"kind": "long",
+"c": [
+0.55,
+0.47,
+0.36
+],
+"len": 0.22,
+"loose": 0.018
+},
+"bottom": {
+"kind": "skirt",
+"c": [
+0.05,
+0.05,
+0.06
+]
+}
+},
+"shoes": {
+"kind": "sneaker",
+"c": [
+0.6,
+0.58,
+0.55
+]
+}
+},
+{
+"id": "t2",
+"who": "Kelvin",
+"sex": "m",
+"height": 1.7,
+"pose": "sit_phone_one",
+"hair": "Hair_S_Casual",
+"outfit": {
+"top": {
+"kind": "tee",
+"c": [
+0.025,
+0.03,
+0.05
+]
+},
+"bottom": {
+"kind": "jeans",
+"c": [
+0.045,
+0.075,
+0.14
+],
+"b": "micro_weave_denim_N"
+}
+},
+"shoes": {
+"kind": "sandal",
+"c": [
+0.03,
+0.03,
+0.03
+],
+"sole": [
+0.05,
+0.05,
+0.05
+]
+}
+},
+{
+"id": "t3",
+"who": "Aoi",
+"sex": "m",
+"height": 1.68,
+"pose": "stand_strap",
+"grip": [
+-0.18,
+-0.2,
+1.72
+],
+"hair": "Hair_S_Clean",
+"mask": [
+0.35,
+0.55,
+0.62
+],
+"outfit": {
+"top": {
+"kind": "shirt",
+"c": [
+0.42,
+0.24,
+0.11
+],
+"p": "kawung",
+"c2": [
+0.03,
+0.015,
+0.01
+],
+"s": 16
+},
+"bottom": {
+"kind": "trousers",
+"c": [
+0.02,
+0.02,
+0.024
+],
+"b": "micro_weave_plain_normal"
+}
+}
+},
+{
+"id": "t4",
+"who": "Bo",
+"sex": "m",
+"height": 1.68,
+"pose": "sit_lap_bag",
+"hair": "Hair_S_BrushCut",
+"bag": {
+"c": [
+0.32,
+0.03,
+0.045
+]
+},
+"outfit": {
+"top": {
+"kind": "polo",
+"c": [
+0.03,
+0.1,
+0.06
+]
+},
+"bottom": {
+"kind": "trousers",
+"c": [
+0.03,
+0.028,
+0.026
+],
+"b": "micro_weave_plain_normal"
+}
+},
+"shoes": {
+"kind": "sneaker",
+"c": [
+0.03,
+0.03,
+0.035
+]
+}
+},
+{
+"id": "t5",
+"who": "Tuya",
+"sex": "f",
+"height": 1.57,
+"pose": "stand_strap_phone2",
+"grip": [
+-0.16,
+-0.18,
+1.7
+],
+"hair": "Hair_L_Straight",
+"outfit": {
+"top": {
+"kind": "long",
+"c": [
+0.6,
+0.58,
+0.55
+],
+"p": "stripe",
+"c2": [
+0.05,
+0.07,
+0.15
+],
+"s": 14
+},
+"bottom": {
+"kind": "jeans",
+"c": [
+0.03,
+0.045,
+0.085
+],
+"b": "micro_weave_denim_N"
+}
+},
+"shoes": {
+"kind": "sneaker",
+"c": [
+0.6,
+0.6,
+0.58
+]
+}
+},
+{
+"id": "t6",
+"who": "Lani",
+"sex": "f",
+"height": 1.52,
+"pose": "sit_lap",
+"hijab": {
+"c": [
+0.035,
+0.11,
+0.09
+]
+},
+"outfit": {
+"top": {
+"kind": "long",
+"c": [
+0.1,
+0.02,
+0.05
+],
+"p": "parang",
+"c2": [
+0.5,
+0.33,
+0.15
+],
+"s": 9,
+"len": 0.3,
+"loose": 0.02
+},
+"bottom": {
+"kind": "skirt",
+"c": [
+0.03,
+0.02,
+0.03
+]
+}
+},
+"shoes": {
+"kind": "sandal",
+"c": [
+0.12,
+0.06,
+0.03
+],
+"sole": [
+0.1,
+0.06,
+0.04
+]
+}
+}
+]

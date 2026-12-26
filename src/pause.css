@@ -1,0 +1,82 @@
+#pauseButton {
+  position:fixed;z-index:9;display:none;place-items:center;
+  top:calc(var(--hud-top) - 3px);right:calc(var(--hud-x) + var(--sound-width,121px) + 7px);
+  width:44px;height:44px;padding:0;border-radius:3px;border:1px solid #eaeed42e;
+  background:#08110f98;color:var(--paper);touch-action:manipulation
+}
+.commute.in:not(.finished) #pauseButton {display:grid}
+#pauseButton::before {content:"";width:5px;height:14px;border-inline:3px solid}
+#pauseMenu {
+  position:fixed;inset:0;z-index:120;margin:auto;width:min(408px,100vw - 2 * var(--edge));
+  max-height:calc(100% - var(--top) - var(--base));overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(142deg,#15231fee,#08120fff 78%);color:var(--paper);
+  box-shadow:0 16px 96px #000b;border:1px solid #afc5b83d;border-radius:3px;
+  padding:clamp(18px,4.5vw,30px);text-align:left;touch-action:pan-y
+}
+#pauseMenu:not([open]) {display:none}
+#pauseMenu::backdrop {background:#010707b5}
+#pauseMenu header,#pauseMenu footer,#pauseMenu button {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#pauseMenu header {font:600 12px/1.4 var(--mono);color:#d0dacf;letter-spacing:.055em}
+#pauseMenu header span:first-child {color:#ff986f}
+#pauseMenu h2 {font:700 clamp(29px,4vw,39px)/1.1 system-ui;letter-spacing:-.035em;margin:18px 0 22px}
+#pauseMenu button {
+  padding:0 15px;min-height:48px;width:100%;border-radius:2px;border:1px solid #afc5b83d;
+  color:inherit;background:#152824a1;touch-action:manipulation;font:600 15px/1.2 system-ui
+}
+#pauseActions {display:grid;gap:8px}
+#pauseMenu #resumeGame {color:var(--ink);background:var(--signal);border-color:transparent}
+#pauseMenu kbd,#pauseSound span {font:600 13px/1 var(--mono)}
+#pauseSound span,#pauseHelp::after {color:#ff996f}
+#pauseMix {padding-inline:clamp(6px,2vw,16px);align-self:center}
+#pauseMix label {
+  display:grid;grid-template-columns:3.4em 1fr 4ch;gap:10px;align-items:center;
+  font:500 14px/1.2 system-ui;color:#d0dacf
+}
+#pauseMix input {
+  margin:0;width:100%;min-width:0;height:44px;accent-color:var(--signal);
+  cursor:pointer;touch-action:pan-y
+}
+#pauseMix span {text-align:right;font:600 13px/1 var(--mono)}
+#pauseMix input:disabled {cursor:default}
+#pauseSound[aria-pressed=false] + #pauseMix {opacity:.65}
+#pauseHelp::after {content:"+";font:normal 21px/1 var(--mono)}
+#pauseHelp[aria-expanded=true]::after {content:"−"}
+#pauseMenu p {margin:0;font-size:15px;line-height:1.5}
+#pauseRules {padding:8px 6px}
+#pauseRules p + p {margin-top:.65em;color:#bed1c7}
+#pauseMenu footer {border-top:1px solid #d6e1cb29;margin-top:8px;padding-top:16px}
+#pauseMenu footer button {justify-content:center;flex:1;padding-inline:6px;background:transparent}
+#pauseMenu #leaveGame {color:#ff996f;border-color:#ff996f8c}
+#pauseConfirm footer {margin-top:20px}
+@media(hover:hover) {
+  #pauseButton:hover,#pauseMenu button:hover {background:#29453e}
+  #pauseMenu #resumeGame:hover {background:#ff976f}
+}
+@media(pointer:coarse) {#pauseMenu kbd {display:none}}
+@media(max-height:460px) {
+  #pauseMenu {padding:15px 19px}
+  #pauseMenu h2 {margin:8px 0 12px;font-size:26px}
+  #pauseMenu button {min-height:44px}
+  #pauseMenu footer {margin-top:2px;padding-top:8px}
+}
+@media(max-height:520px) and (min-width:520px) {
+  #pauseMenu {width:min(570px,100vw - 2 * var(--edge))}
+  #pauseActions {grid-template-columns:2fr 3fr}
+  #pauseMix {grid-column:2;grid-row:1/3;padding-right:4px}
+  #pauseHelp,#pauseRules,#pauseActions footer {grid-column:1/-1}
+}
+@media(max-height:350px) {
+  #pauseMenu {padding-block:11px}
+  #pauseMenu h2 {font-size:23px;margin:4px 0 8px}
+  #pauseMenu footer {margin-top:0;padding-top:4px}
+  #pauseActions {gap:6px}
+}
+@media(max-height:580px) and (orientation:landscape) {
+  .commute.in #message {max-width:min(41vw,410px,100% - 2 * var(--hud-x) - 342px)}
+}
+@media(max-height:580px) and (max-width:635px) and (orientation:landscape) {
+  .commute.in #message {top:calc(var(--hud-top) + 51px);max-width:min(72vw,370px)}
+}
+@media(max-width:600px),(max-height:580px) {
+  .commute.in #puzzleBox {padding-top:calc(var(--hud-top) + 51px)}
+}

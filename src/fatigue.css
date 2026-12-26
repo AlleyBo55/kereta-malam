@@ -1,0 +1,62 @@
+/* These stay outside the centre field of view and the bottom route cue. */
+#breath, #runHint {
+  position:fixed;
+  bottom:calc(var(--hud-bottom) + 104px);
+  color:var(--paper);
+  touch-action:none;
+  -webkit-touch-callout:none;
+  user-select:none;
+}
+#breath {
+  pointer-events:none;
+  left:var(--hud-x);
+  width:min(38vw,164px);
+  font:600 11px/1.35 var(--mono);
+  text-shadow:0 1px 3px #000,0 0 6px #000;
+  letter-spacing:.045em;
+  text-transform:uppercase;
+}
+#breath > div {height:4px;margin-top:7px;background:#132321cc;box-shadow:0 0 1px #bbcfc890}
+#energy {display:block;height:100%;background:currentColor;transform-origin:left}
+#breath.low {color:#ff9a71}
+#runHint {
+  right:var(--hud-x);
+  pointer-events:none;
+  font:500 13px/1.5 system-ui;
+  text-align:center;
+  text-shadow:var(--hud-shadow);
+  padding:8px 0;
+}
+#runHint kbd {
+  display:inline-block;
+  margin:0 2px;
+  padding:5px 7px;
+  font:600 11px/1 var(--mono);
+  letter-spacing:.035em;
+  text-transform:uppercase;
+  background:#071211b3;
+  border:1px solid #e8ead98c;
+  border-radius:3px;
+}
+#runHint.held kbd {color:var(--ink);background:#ffd1a6;border-color:#ffd1a6;text-shadow:none}
+.thinking #runHint,.finished #runHint,body:has(#pauseMenu[open]) #runHint {display:none}
+@media(max-width:960px) {
+  #runHint {padding:0;font-size:12px}
+  #runHint span {display:block}
+}
+body:not(.in) #breath,.finished #breath {display:none}
+@media(max-width:390px) and (orientation:portrait) {
+  #breath,#runHint {bottom:calc(var(--hud-bottom) + 124px)}
+}
+/* Keep left stamina and right run outside the centre directions on short
+   landscape screens. Reserve space for both even while the meter is full. */
+@media(min-width:550px) and (orientation:landscape) {
+  #breath,#runHint {bottom:calc(var(--hud-bottom) + 6px)}
+  #breath {width:clamp(86px,13vw,150px);overflow-wrap:break-word}
+  #routeCue {max-width:calc(100% - 2 * (var(--hud-x) + clamp(98px,15vw,168px)))}
+}
+@media(max-width:740px) and (orientation:landscape) {
+  #rule {font-size:12px}
+  #routeCue {gap:8px;font-size:11px}
+  #turn {min-width:58px;padding:7px 10px}
+}

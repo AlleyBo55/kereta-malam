@@ -1,0 +1,13 @@
+* text=auto
+*.sh text eol=lf
+*.command text eol=lf
+*.bin binary
+*.wasm binary
+*.hdr binary
+*.webp binary
+*.jpg binary
+*.png binary
+*.mp3 binary
+*.wav binary
+public/draco/** linguist-vendored
+public/a/** linguist-generated

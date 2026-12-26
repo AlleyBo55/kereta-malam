@@ -1,0 +1,2938 @@
+[
+ {
+  "id": "a01",
+  "who": "Kelvin",
+  "sex": "m",
+  "height": 1.71,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.5,
+     0.6,
+     0.72
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.016,
+    0.014
+   ]
+  },
+  "pos": [
+   -1.13,
+   -6.2
+  ],
+  "rot": 90,
+  "hair": "Hair_S_SideSweptFringe",
+  "lanyard": [
+   0.02,
+   0.1,
+   0.42
+  ],
+  "spread": 0.24
+ },
+ {
+  "id": "a02",
+  "who": "Lani",
+  "sex": "f",
+  "height": 1.51,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.09,
+     0.16,
+     0.1
+    ],
+    "p": "parang",
+    "c2": [
+     0.55,
+     0.4,
+     0.2
+    ],
+    "s": 9,
+    "len": 0.32,
+    "loose": 0.022
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.03,
+     0.05,
+     0.035
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.1,
+    0.05,
+    0.03
+   ],
+   "sole": [
+    0.08000000000000002,
+    0.04000000000000001,
+    0.024
+   ]
+  },
+  "pos": [
+   -1.13,
+   -5.74
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.05,
+    0.2,
+    0.13
+   ]
+  },
+  "head": [
+   14,
+   8,
+   0
+  ]
+ },
+ {
+  "id": "a03",
+  "who": "Sunita",
+  "sex": "f",
+  "height": 1.58,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.62,
+     0.33,
+     0.36
+    ],
+    "len": 0.3,
+    "loose": 0.022
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.3,
+     0.14,
+     0.17
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.56,
+    0.54
+   ]
+  },
+  "pos": [
+   -1.13,
+   -5.28
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.7,
+    0.45,
+    0.45
+   ]
+  },
+  "tone": 0
+ },
+ {
+  "id": "a04",
+  "who": "Aoi",
+  "sex": "m",
+  "height": 1.65,
+  "pose": "sit_cross",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.3,
+     0.12,
+     0.035
+    ],
+    "p": "kawung",
+    "c2": [
+     0.035,
+     0.018,
+     0.01
+    ],
+    "s": 9
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.02,
+    0.015
+   ],
+   "sole": [
+    0.024,
+    0.016,
+    0.012
+   ]
+  },
+  "pos": [
+   -1.13,
+   -4.36
+  ],
+  "rot": 90,
+  "hair": "Hair_S_SideSweptFringe",
+  "hairc": [
+   0.16,
+   0.15,
+   0.14
+  ],
+  "cap": {
+   "kind": "peci",
+   "c": [
+    0.008,
+    0.008,
+    0.009
+   ]
+  },
+  "tone": 1,
+  "mustache": "Mustache_S_Full",
+  "head": [
+   22,
+   -6,
+   5
+  ]
+ },
+ {
+  "id": "a05",
+  "who": "Vivian",
+  "sex": "f",
+  "height": 1.61,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.6,
+     0.58,
+     0.55
+    ],
+    "p": "stripe",
+    "c2": [
+     0.12,
+     0.22,
+     0.42
+    ],
+    "s": 16
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.12,
+     0.19,
+     0.29
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.58
+   ]
+  },
+  "pos": [
+   -1.13,
+   -3.9
+  ],
+  "rot": 90,
+  "hair": "Hair_M_BobStraight",
+  "mask": [
+   0.4,
+   0.55,
+   0.62
+  ],
+  "hairc": [
+   0.02,
+   0.012,
+   0.008
+  ]
+ },
+ {
+  "id": "a06",
+  "who": "Grace",
+  "sex": "f",
+  "height": 1.52,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.4,
+     0.3,
+     0.5
+    ],
+    "p": "mega",
+    "c2": [
+     0.62,
+     0.52,
+     0.68
+    ],
+    "s": 6,
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.12,
+     0.07,
+     0.16
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.05,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.04000000000000001,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   -1.13,
+   -3.44
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.45,
+    0.32,
+    0.55
+   ]
+  },
+  "bag": {
+   "c": [
+    0.1,
+    0.055,
+    0.03
+   ],
+   "size": [
+    0.3,
+    0.12,
+    0.24
+   ]
+  },
+  "head": [
+   6,
+   -14,
+   0
+  ]
+ },
+ {
+  "id": "b01",
+  "who": "Sunita",
+  "sex": "f",
+  "height": 1.58,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.55,
+     0.24,
+     0.03
+    ],
+    "len": 0.26,
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.1,
+    0.05,
+    0.02
+   ],
+   "sole": [
+    0.08000000000000002,
+    0.04000000000000001,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   -6.2
+  ],
+  "rot": -90,
+  "hair": "Hair_L_Straight",
+  "spread": 0.1,
+  "tone": 1
+ },
+ {
+  "id": "b02",
+  "who": "Bo",
+  "sex": "m",
+  "height": 1.67,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "polo",
+    "c": [
+     0.1,
+     0.12,
+     0.3
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.22,
+     0.16,
+     0.09
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.03,
+    0.03,
+    0.035
+   ]
+  },
+  "pos": [
+   1.13,
+   -5.74
+  ],
+  "rot": -90,
+  "hair": "Hair_S_BrushCut",
+  "bag": {
+   "c": [
+    0.16,
+    0.018,
+    0.03
+   ]
+  },
+  "head": [
+   26,
+   5,
+   0
+  ]
+ },
+ {
+  "id": "b03",
+  "who": "Isaiah",
+  "sex": "m",
+  "height": 1.72,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.55,
+     0.44,
+     0.05
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.025,
+    0.02
+   ],
+   "sole": [
+    0.024,
+    0.020000000000000004,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   -5.28
+  ],
+  "rot": -90,
+  "hair": "Hair_S_BrushCut",
+  "spread": 0.28
+ },
+ {
+  "id": "b04",
+  "who": "Jorge",
+  "sex": "m",
+  "height": 1.68,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.02,
+     0.23,
+     0.07
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.04,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.032,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   -4.82
+  ],
+  "rot": -90,
+  "hair": "Hair_S_RecedeMessy",
+  "cap": {
+   "kind": "ball",
+   "c": [
+    0.02,
+    0.03,
+    0.025
+   ]
+  },
+  "mustache": "Mustache_S_Full",
+  "head": [
+   14,
+   12,
+   3
+  ],
+  "spread": 0.32
+ },
+ {
+  "id": "b05",
+  "who": "Aera",
+  "sex": "f",
+  "height": 1.55,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.66,
+     0.66,
+     0.64
+    ]
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.16,
+     0.17,
+     0.19
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.02,
+    0.02
+   ]
+  },
+  "pos": [
+   1.13,
+   -3.9
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.66,
+    0.66,
+    0.65
+   ]
+  },
+  "tone": 0
+ },
+ {
+  "id": "b06",
+  "who": "Tuya",
+  "sex": "f",
+  "height": 1.57,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.62,
+     0.42,
+     0.4
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.12,
+     0.19,
+     0.29
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.55,
+    0.52
+   ]
+  },
+  "pos": [
+   1.13,
+   -3.44
+  ],
+  "rot": -90,
+  "hair": "Hair_L_Straight",
+  "hairc": [
+   0.02,
+   0.012,
+   0.008
+  ],
+  "bag": {
+   "c": [
+    0.5,
+    0.44,
+    0.34
+   ],
+   "size": [
+    0.32,
+    0.1,
+    0.28
+   ]
+  },
+  "head": [
+   20,
+   -10,
+   -6
+  ]
+ },
+ {
+  "id": "c01",
+  "who": "Lorenzo",
+  "sex": "m",
+  "height": 1.74,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.08,
+     0.16,
+     0.26
+    ],
+    "p": "mega",
+    "c2": [
+     0.45,
+     0.52,
+     0.55
+    ],
+    "s": 6
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.22,
+     0.16,
+     0.09
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.05,
+    0.03,
+    0.02
+   ]
+  },
+  "pos": [
+   -1.13,
+   -1.38
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Casual",
+  "hairc": [
+   0.02,
+   0.012,
+   0.008
+  ],
+  "goatee": 1,
+  "mustache": "Mustache_S_Full",
+  "lanyard": [
+   0.45,
+   0.03,
+   0.03
+  ]
+ },
+ {
+  "id": "c02",
+  "who": "Celeste",
+  "sex": "f",
+  "height": 1.56,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.03,
+     0.12,
+     0.2
+    ],
+    "len": 0.3,
+    "loose": 0.022
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.02,
+     0.07,
+     0.12
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.48,
+    0.45
+   ]
+  },
+  "pos": [
+   -1.13,
+   -0.92
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.04,
+    0.18,
+    0.28
+   ]
+  },
+  "mask": [
+   0.66,
+   0.66,
+   0.66
+  ]
+ },
+ {
+  "id": "c03",
+  "who": "Trey",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "sit_cross",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.36,
+     0.05,
+     0.04
+    ],
+    "p": "plaid",
+    "c2": [
+     0.03,
+     0.03,
+     0.04
+    ],
+    "s": 9
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.03,
+    0.035
+   ],
+   "sole": [
+    0.024,
+    0.024,
+    0.028000000000000004
+   ]
+  },
+  "pos": [
+   -1.13,
+   0.0
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Messy",
+  "head": [
+   32,
+   0,
+   9
+  ]
+ },
+ {
+  "id": "c04",
+  "who": "Sookja",
+  "sex": "f",
+  "height": 1.54,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.5,
+     0.1,
+     0.12
+    ],
+    "p": "kawung",
+    "c2": [
+     0.62,
+     0.45,
+     0.22
+    ],
+    "s": 10
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.05,
+    0.03,
+    0.03
+   ],
+   "sole": [
+    0.04000000000000001,
+    0.024,
+    0.024
+   ]
+  },
+  "pos": [
+   -1.13,
+   0.92
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Updo",
+  "hairc": [
+   0.16,
+   0.15,
+   0.14
+  ],
+  "head": [
+   10,
+   18,
+   0
+  ],
+  "tone": 0
+ },
+ {
+  "id": "d01",
+  "who": "Walter",
+  "sex": "m",
+  "height": 1.67,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.62,
+     0.62,
+     0.58
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.02,
+    0.015
+   ],
+   "sole": [
+    0.024,
+    0.016,
+    0.012
+   ]
+  },
+  "pos": [
+   1.13,
+   -1.38
+  ],
+  "rot": -90,
+  "hair": "Hair_S_BrushCut",
+  "cap": {
+   "kind": "peci",
+   "c": [
+    0.008,
+    0.008,
+    0.009
+   ]
+  },
+  "mustache": "Mustache_S_Full",
+  "goatee": 1,
+  "head": [
+   4,
+   -20,
+   0
+  ]
+ },
+ {
+  "id": "d02",
+  "who": "Ada",
+  "sex": "f",
+  "height": 1.57,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.03,
+     0.03,
+     0.034
+    ],
+    "len": 0.3,
+    "loose": 0.024
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.028,
+     0.028,
+     0.032
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.4,
+    0.4,
+    0.4
+   ]
+  },
+  "pos": [
+   1.13,
+   -0.46
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.022,
+    0.022,
+    0.025
+   ]
+  },
+  "mask": [
+   0.4,
+   0.55,
+   0.62
+  ]
+ },
+ {
+  "id": "d03",
+  "who": "Victor",
+  "sex": "m",
+  "height": 1.75,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.05,
+     0.055,
+     0.06
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.12,
+     0.19,
+     0.29
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.58
+   ]
+  },
+  "pos": [
+   1.13,
+   0.0
+  ],
+  "rot": -90,
+  "hair": "Hair_S_Clean",
+  "hairc": [
+   0.045,
+   0.022,
+   0.01
+  ],
+  "goatee": 1
+ },
+ {
+  "id": "d04",
+  "who": "Etta",
+  "sex": "f",
+  "height": 1.56,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.66,
+     0.55,
+     0.36
+    ],
+    "len": 0.26
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.3,
+     0.2,
+     0.1
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.08,
+    0.04,
+    0.02
+   ],
+   "sole": [
+    0.064,
+    0.032,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   0.92
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.55,
+    0.34,
+    0.12
+   ]
+  },
+  "bag": {
+   "c": [
+    0.33,
+    0.05,
+    0.05
+   ],
+   "size": [
+    0.3,
+    0.14,
+    0.26
+   ]
+  },
+  "head": [
+   18,
+   6,
+   0
+  ]
+ },
+ {
+  "id": "e01",
+  "who": "Kelvin",
+  "sex": "m",
+  "height": 1.68,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.26,
+     0.27,
+     0.29
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   -1.13,
+   3.9
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Casual",
+  "mask": [
+   0.02,
+   0.02,
+   0.022
+  ],
+  "tone": 1
+ },
+ {
+  "id": "e02",
+  "who": "Vivian",
+  "sex": "f",
+  "height": 1.55,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.18,
+     0.3,
+     0.24
+    ],
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.1,
+     0.16,
+     0.13
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   -1.13,
+   4.82
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.36,
+    0.5,
+    0.42
+   ]
+  },
+  "tone": 1
+ },
+ {
+  "id": "e03",
+  "who": "Bruce",
+  "sex": "m",
+  "height": 1.8,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.3,
+     0.42,
+     0.5
+    ],
+    "p": "plaid",
+    "c2": [
+     0.6,
+     0.62,
+     0.6
+    ],
+    "s": 8
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.45,
+     0.38,
+     0.28
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.25,
+    0.18,
+    0.12
+   ]
+  },
+  "pos": [
+   1.13,
+   3.9
+  ],
+  "rot": -90,
+  "hair": "Hair_S_SideSweptFringe",
+  "hairc": [
+   0.1,
+   0.055,
+   0.025
+  ]
+ },
+ {
+  "id": "e04",
+  "who": "Jelena",
+  "sex": "f",
+  "height": 1.68,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.55,
+     0.52,
+     0.45
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.12,
+     0.19,
+     0.29
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "pos": [
+   1.13,
+   4.82
+  ],
+  "rot": -90,
+  "hair": "Hair_M_Layered",
+  "hairc": [
+   0.14,
+   0.075,
+   0.032
+  ]
+ },
+ {
+  "id": "e05",
+  "who": "Orlando",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.03,
+     0.06,
+     0.14
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.4,
+    0.04,
+    0.04
+   ]
+  },
+  "pos": [
+   1.13,
+   5.74
+  ],
+  "rot": -90,
+  "hair": "Hair_S_Casual",
+  "cap": {
+   "kind": "ball",
+   "c": [
+    0.3,
+    0.03,
+    0.03
+   ]
+  }
+ },
+ {
+  "id": "e06",
+  "who": "Sookja",
+  "sex": "f",
+  "height": 1.51,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.09,
+     0.12,
+     0.2
+    ],
+    "p": "parang",
+    "c2": [
+     0.42,
+     0.4,
+     0.34
+    ],
+    "s": 9,
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.04,
+     0.04,
+     0.07
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.04,
+    0.03,
+    0.03
+   ],
+   "sole": [
+    0.032,
+    0.024,
+    0.024
+   ]
+  },
+  "pos": [
+   -1.13,
+   -8.72
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.14,
+    0.2,
+    0.36
+   ]
+  },
+  "head": [
+   16,
+   -10,
+   0
+  ],
+  "tone": 1
+ },
+ {
+  "id": "s01",
+  "who": "Mateo",
+  "sex": "m",
+  "height": 1.73,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.56,
+     0.6,
+     0.66
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.016,
+     0.022,
+     0.045
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.016,
+    0.014
+   ]
+  },
+  "pos": [
+   0.38,
+   -2.55
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Clean",
+  "hairc": [
+   0.02,
+   0.012,
+   0.008
+  ],
+  "grip": [
+   -0.16,
+   -0.32,
+   1.64
+  ],
+  "hand": "r",
+  "lanyard": [
+   0.03,
+   0.28,
+   0.14
+  ],
+  "bag": {
+   "c": [
+    0.018,
+    0.02,
+    0.026
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s02",
+  "who": "Tuya",
+  "sex": "f",
+  "height": 1.59,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.24,
+     0.36,
+     0.42
+    ],
+    "len": 0.24
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.48
+   ]
+  },
+  "pos": [
+   -0.36,
+   -2.1
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.62,
+    0.56,
+    0.46
+   ]
+  },
+  "grip": [
+   0.16,
+   -0.34,
+   1.64
+  ],
+  "hand": "l",
+  "tone": 1
+ },
+ {
+  "id": "s03",
+  "who": "Mikel",
+  "sex": "m",
+  "height": 1.72,
+  "pose": "stand_strap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.16,
+     0.03,
+     0.035
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   -0.36,
+   2.35
+  ],
+  "rot": -90,
+  "hair": "Hair_S_Messy",
+  "mask": [
+   0.02,
+   0.02,
+   0.022
+  ],
+  "grip": [
+   -0.16,
+   -0.34,
+   1.64
+  ],
+  "hand": "r",
+  "bag": {
+   "c": [
+    0.05,
+    0.065,
+    0.05
+   ],
+   "back": 1
+  },
+  "head": [
+   10,
+   10,
+   0
+  ],
+  "tone": 1
+ },
+ {
+  "id": "s04",
+  "who": "Celeste",
+  "sex": "f",
+  "height": 1.62,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.6,
+     0.46,
+     0.42
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.03,
+    0.03,
+    0.03
+   ]
+  },
+  "pos": [
+   0.38,
+   2.75
+  ],
+  "rot": 90,
+  "hair": "Hair_S_LowPonytail",
+  "hairc": [
+   0.045,
+   0.022,
+   0.01
+  ],
+  "grip": [
+   0.16,
+   -0.32,
+   1.64
+  ],
+  "hand": "l",
+  "lanyard": [
+   0.4,
+   0.18,
+   0.02
+  ]
+ },
+ {
+  "id": "s05",
+  "who": "Mikel",
+  "sex": "m",
+  "height": 1.71,
+  "pose": "stand_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.66,
+     0.66,
+     0.64
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.16,
+     0.17,
+     0.19
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.02,
+    0.02
+   ]
+  },
+  "pos": [
+   0.1,
+   6.95
+  ],
+  "rot": 170,
+  "hair": "Hair_S_BrushCut",
+  "bag": {
+   "c": [
+    0.03,
+    0.05,
+    0.12
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s06",
+  "who": "Aera",
+  "sex": "f",
+  "height": 1.55,
+  "pose": "stand_strap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.6,
+     0.3,
+     0.16
+    ],
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.12,
+     0.07,
+     0.05
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.48,
+    0.5
+   ]
+  },
+  "pos": [
+   -0.4,
+   -0.55
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.62,
+    0.3,
+    0.14
+   ]
+  },
+  "grip": [
+   0.15,
+   -0.3,
+   1.64
+  ],
+  "hand": "l",
+  "head": [
+   12,
+   -12,
+   0
+  ],
+  "tone": 1
+ },
+ {
+  "id": "g01",
+  "who": "Dominic",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "stand_guard",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.6,
+     0.53,
+     0.4
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.012,
+    0.012,
+    0.012
+   ]
+  },
+  "pos": [
+   -0.98,
+   -7.05
+  ],
+  "rot": 62,
+  "hair": "Hair_S_BrushCut",
+  "cap": {
+   "kind": "ball",
+   "c": [
+    0.012,
+    0.012,
+    0.014
+   ]
+  },
+  "vest": 1,
+  "mustache": "Mustache_S_Full",
+  "head": [
+   2,
+   -16,
+   0
+  ]
+ },
+ {
+  "id": "a07",
+  "who": "Omari",
+  "sex": "m",
+  "height": 1.73,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.05,
+     0.055,
+     0.07
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.48
+   ]
+  },
+  "pos": [
+   -1.13,
+   -4.82
+  ],
+  "rot": 90,
+  "hair": "Hair_S_BrushCut",
+  "mask": [
+   0.02,
+   0.02,
+   0.022
+  ]
+ },
+ {
+  "id": "b07",
+  "who": "Etta",
+  "sex": "f",
+  "height": 1.55,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.28,
+     0.33,
+     0.2
+    ],
+    "len": 0.28,
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.14,
+     0.16,
+     0.1
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.48,
+    0.44
+   ]
+  },
+  "pos": [
+   1.13,
+   -4.36
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.4,
+    0.44,
+    0.28
+   ]
+  }
+ },
+ {
+  "id": "c05",
+  "who": "Walter",
+  "sex": "m",
+  "height": 1.66,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.6,
+     0.58,
+     0.52
+    ],
+    "p": "stripe",
+    "c2": [
+     0.3,
+     0.34,
+     0.4
+    ],
+    "s": 12
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.22,
+     0.16,
+     0.09
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.05,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.04000000000000001,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   -1.13,
+   -0.46
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Clean",
+  "hairc": [
+   0.1,
+   0.095,
+   0.09
+  ],
+  "head": [
+   16,
+   14,
+   0
+  ]
+ },
+ {
+  "id": "c06",
+  "who": "Zuri",
+  "sex": "f",
+  "height": 1.62,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.55,
+     0.2,
+     0.24
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "pos": [
+   -1.13,
+   0.46
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Updo"
+ },
+ {
+  "id": "c07",
+  "who": "Bo",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "sit_cross",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.05,
+     0.1,
+     0.2
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.22,
+     0.16,
+     0.09
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.4,
+    0.4,
+    0.4
+   ]
+  },
+  "pos": [
+   -1.13,
+   1.38
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Casual",
+  "head": [
+   28,
+   0,
+   -8
+  ]
+ },
+ {
+  "id": "d05",
+  "who": "Lani",
+  "sex": "f",
+  "height": 1.5,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.45,
+     0.16,
+     0.2
+    ],
+    "p": "kawung",
+    "c2": [
+     0.66,
+     0.5,
+     0.34
+    ],
+    "s": 9,
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.16,
+     0.05,
+     0.07
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.06,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.048,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   -0.92
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.5,
+    0.16,
+    0.2
+   ]
+  }
+ },
+ {
+  "id": "d06",
+  "who": "Orlando",
+  "sex": "m",
+  "height": 1.69,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.42,
+     0.5,
+     0.46
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.018,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   0.46
+  ],
+  "rot": -90,
+  "hair": "Hair_S_Clean",
+  "lanyard": [
+   0.03,
+   0.03,
+   0.035
+  ],
+  "bag": {
+   "c": [
+    0.02,
+    0.022,
+    0.028
+   ]
+  },
+  "head": [
+   24,
+   6,
+   0
+  ]
+ },
+ {
+  "id": "d07",
+  "who": "Celeste",
+  "sex": "f",
+  "height": 1.6,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.62,
+     0.6,
+     0.6
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.55,
+    0.55,
+    0.55
+   ]
+  },
+  "pos": [
+   1.13,
+   1.38
+  ],
+  "rot": -90,
+  "hair": "Hair_L_Straight",
+  "hairc": [
+   0.045,
+   0.022,
+   0.01
+  ]
+ },
+ {
+  "id": "e07",
+  "who": "Jorge",
+  "sex": "m",
+  "height": 1.67,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.12,
+     0.16,
+     0.13
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.03,
+    0.03
+   ],
+   "sole": [
+    0.024,
+    0.024,
+    0.024
+   ]
+  },
+  "pos": [
+   -1.13,
+   5.74
+  ],
+  "rot": 90,
+  "hair": "Hair_S_BrushCut",
+  "mustache": "Mustache_S_Full",
+  "head": [
+   26,
+   -8,
+   4
+  ]
+ },
+ {
+  "id": "e08",
+  "who": "Ada",
+  "sex": "f",
+  "height": 1.57,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.55,
+     0.5,
+     0.62
+    ],
+    "len": 0.26
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.24,
+     0.2,
+     0.32
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   -1.13,
+   6.2
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.6,
+    0.55,
+    0.68
+   ]
+  }
+ },
+ {
+  "id": "s07",
+  "who": "Victor",
+  "sex": "m",
+  "height": 1.74,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "polo",
+    "c": [
+     0.03,
+     0.1,
+     0.16
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.22,
+     0.16,
+     0.09
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.03,
+    0.02,
+    0.015
+   ]
+  },
+  "pos": [
+   0.38,
+   -0.75
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Casual",
+  "grip": [
+   -0.16,
+   -0.32,
+   1.64
+  ],
+  "hand": "r",
+  "bag": {
+   "c": [
+    0.03,
+    0.032,
+    0.036
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s08",
+  "who": "Asha",
+  "sex": "f",
+  "height": 1.6,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.1,
+     0.24,
+     0.3
+    ],
+    "len": 0.24
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   1.13,
+   -3.9
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.12,
+    0.3,
+    0.36
+   ]
+  },
+  "mask": [
+   0.66,
+   0.66,
+   0.66
+  ],
+  "lift": [
+   1.5,
+   1.85,
+   2.2
+  ]
+ },
+ {
+  "id": "s09",
+  "who": "Kelvin",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "stand_strap",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.1,
+     0.12,
+     0.09
+    ],
+    "p": "plaid",
+    "c2": [
+     0.35,
+     0.3,
+     0.14
+    ],
+    "s": 9
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   0.37,
+   0.85
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Messy",
+  "tone": 1,
+  "grip": [
+   0.15,
+   -0.33,
+   1.64
+  ],
+  "hand": "l",
+  "head": [
+   10,
+   -8,
+   0
+  ],
+  "bag": {
+   "c": [
+    0.05,
+    0.05,
+    0.055
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s10",
+  "who": "Tuya",
+  "sex": "f",
+  "height": 1.58,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.6,
+     0.56,
+     0.58
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.016,
+     0.022,
+     0.045
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.02,
+    0.02
+   ]
+  },
+  "pos": [
+   -0.37,
+   3.55
+  ],
+  "rot": -90,
+  "hair": "Hair_M_BobStraight",
+  "grip": [
+   0.16,
+   -0.33,
+   1.64
+  ],
+  "hand": "l",
+  "mask": [
+   0.4,
+   0.55,
+   0.62
+  ],
+  "lanyard": [
+   0.3,
+   0.05,
+   0.25
+  ]
+ },
+ {
+  "id": "s11",
+  "who": "Lorenzo",
+  "sex": "m",
+  "height": 1.75,
+  "pose": "stand_strap_phone2",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.44,
+     0.52,
+     0.62
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.03,
+    0.02,
+    0.015
+   ]
+  },
+  "pos": [
+   0.4,
+   -4.35
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Clean",
+  "hairc": [
+   0.02,
+   0.012,
+   0.008
+  ],
+  "goatee": 1,
+  "grip": [
+   -0.16,
+   -0.3,
+   1.64
+  ],
+  "hand": "r",
+  "bag": {
+   "c": [
+    0.02,
+    0.022,
+    0.03
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s12",
+  "who": "Sunita",
+  "sex": "f",
+  "height": 1.59,
+  "pose": "stand_strap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.5,
+     0.42,
+     0.34
+    ],
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.22,
+     0.17,
+     0.13
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.55,
+    0.52,
+    0.5
+   ]
+  },
+  "pos": [
+   -0.4,
+   -3.75
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.58,
+    0.48,
+    0.38
+   ]
+  },
+  "grip": [
+   -0.15,
+   -0.3,
+   1.64
+  ],
+  "hand": "r",
+  "head": [
+   10,
+   12,
+   0
+  ]
+ },
+ {
+  "id": "s13",
+  "who": "Trey",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "stand_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.3,
+     0.31,
+     0.33
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "pos": [
+   0.98,
+   -6.95
+  ],
+  "rot": -96,
+  "hair": "Hair_S_BrushCut"
+ },
+ {
+  "id": "s14",
+  "who": "Vivian",
+  "sex": "f",
+  "height": 1.62,
+  "pose": "stand_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.06,
+     0.09,
+     0.16
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.12,
+     0.19,
+     0.29
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "pos": [
+   0.95,
+   -2.72
+  ],
+  "rot": -70,
+  "hair": "Hair_S_LowPonytail",
+  "mask": [
+   0.66,
+   0.66,
+   0.66
+  ]
+ },
+ {
+  "id": "s15",
+  "who": "Aoi",
+  "sex": "m",
+  "height": 1.66,
+  "pose": "stand_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.1,
+     0.2,
+     0.14
+    ],
+    "p": "mega",
+    "c2": [
+     0.5,
+     0.48,
+     0.36
+    ],
+    "s": 6
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.018,
+    0.016
+   ]
+  },
+  "pos": [
+   -0.98,
+   -2.15
+  ],
+  "rot": 75,
+  "hair": "Hair_S_Clean",
+  "hairc": [
+   0.16,
+   0.15,
+   0.14
+  ]
+ },
+ {
+  "id": "s16",
+  "who": "Isaiah",
+  "sex": "m",
+  "height": 1.74,
+  "pose": "stand_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "tee",
+    "c": [
+     0.4,
+     0.05,
+     0.05
+    ]
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   -0.95,
+   2.75
+  ],
+  "rot": 100,
+  "hair": "Hair_S_BrushCut",
+  "bag": {
+   "c": [
+    0.03,
+    0.03,
+    0.035
+   ],
+   "back": 1
+  }
+ },
+ {
+  "id": "s17",
+  "who": "Grace",
+  "sex": "f",
+  "height": 1.53,
+  "pose": "stand_strap",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.3,
+     0.12,
+     0.16
+    ],
+    "len": 0.28
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.1,
+     0.04,
+     0.06
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.05,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.04000000000000001,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   0.4,
+   -5.55
+  ],
+  "rot": 90,
+  "hijab": {
+   "c": [
+    0.34,
+    0.1,
+    0.15
+   ]
+  },
+  "grip": [
+   0.15,
+   -0.28,
+   1.62
+  ],
+  "hand": "l",
+  "head": [
+   10,
+   -14,
+   0
+  ],
+  "tone": 1
+ }
+]

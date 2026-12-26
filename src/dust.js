@@ -1,0 +1,8 @@
+import * as THREE from 'three'; import { BatchedRenderer, ParticleSystem, IntervalValue, ConstantValue, ConstantColor, RenderMode, SizeOverLife, PiecewiseBezier, Bezier } from 'three.quarks';
+/** dust drifting in the sunbeams (three.quarks) */
+export async function dust(scene, small) {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const b = new BatchedRenderer(); scene.add(b);
+  const box = { type: 'krlbox', initialize(p) { p.position.set((Math.random() - .5) * 2.2, .3 + Math.random() * 1.6, (Math.random() - .5) * 18); p.velocity.set((Math.random() - .5) * .05, (Math.random() - .6) * .02, .03 + Math.random() * .06) }, update() { }, toJSON() { return {} }, clone() { return box } };
+  const s = new ParticleSystem({ duration: 10, looping: true, prewarm: true, startLife: new IntervalValue(6, 12), startSpeed: new ConstantValue(0), startSize: new IntervalValue(.0025, .006), startColor: new ConstantColor(new THREE.Vector4(1, .93, .8, .34)), worldSpace: true, emissionOverTime: new ConstantValue(small ? 12 : 34), shape: box, material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), renderMode: RenderMode.BillBoard, renderOrder: 6 });
+  s.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0, 1, 1, 0), 0]]))); scene.add(s.emitter); b.addSystem(s); return { update: dt => b.update(dt) }
+}

@@ -1,0 +1,104 @@
+/* Camcorder controls. Reserve the middle of the frame for the world,
+   with a separate caption lane on narrow portrait screens. */
+#turn svg,#stick svg {display:none}
+.touch-ui {
+  --pad-edge:max(19px,env(safe-area-inset-left),env(safe-area-inset-right),min(4.6vw,60px));
+  --pad-base:calc(var(--hud-bottom) + 84px);
+  --pad-size:clamp(104px,17vmin,146px);
+  --run-size:clamp(68px,9.6vmin,87px);
+  --key-size:clamp(54px,7.2vmin,65px);
+  --key-ink:#f7f5e9;
+  --key-tint:#0812109e;
+  --key-line:#e1ece37d;
+  --key-hot:#ffd1a6;
+}
+body.touch-ui #touchPad {position:fixed;inset:0;z-index:4;pointer-events:none}
+body.touch-ui:not(.in) #touchPad,body.touch-ui:is(.finished,.thinking) #touchPad,
+body.touch-ui:has(#pauseMenu[open]) #touchPad,body.touch-ui #pauseMenu kbd,
+body.touch-ui #runHint,body.touch-ui #action::before,body.touch-ui #turn::before,
+body.touch-ui #puzzleBox[data-kind=javascript] #options button::before {display:none!important}
+.touch-ui #touchPad #stick {
+  position:absolute;display:grid;place-items:center;margin:0;left:var(--pad-edge);
+  bottom:var(--pad-base);width:var(--pad-size);height:var(--pad-size);
+  color:var(--key-ink);border:1px solid var(--key-line);
+  background:radial-gradient(circle,#0a151447 40%,#07141475 41%,#050c1080 71%);
+  box-shadow:0 2px 8px #03080840,inset 0 0 0 4px #08131242;
+}
+#touchPad #stick svg {display:block;width:100%;height:100%;opacity:.86}
+.touch-ui #touchPad #stick i {
+  inset:auto;width:35%;height:35%;margin:0;background:#dfe4dc69;
+  border:1px solid #fffcecaa;box-shadow:inset 0 0 0 4px #0c17183d,0 2px 8px #0005;
+}
+.touch-ui #touchPad #stick.moving i {background:#ffcd98cc;border-color:#ffe4ca}
+#touchPad #stick::after,#lookTip {
+  color:var(--key-ink);position:absolute;font:600 11px/1.2 var(--mono);
+  letter-spacing:.08em;text-transform:uppercase;text-shadow:var(--hud-shadow);
+}
+#touchPad #stick::after {content:'Move';top:calc(100% + 6px)}
+#lookTip {bottom:calc(var(--pad-base) + var(--run-size) + var(--key-size) + 25px);right:var(--pad-edge)}
+.touch-ui #touchPad button {
+  display:flex;position:absolute;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  bottom:var(--pad-base);right:var(--pad-edge);height:var(--key-size);width:var(--key-size);
+  min-width:0;min-height:0;margin:0;padding:0;pointer-events:auto;touch-action:none;
+  border-radius:50%;border:1px solid var(--key-line);color:var(--key-ink);background:var(--key-tint);
+  box-shadow:inset 0 0 0 3px #ffffff09,0 2px 6px #0003;text-shadow:0 1px 3px #000;
+  font:600 clamp(10px,1.4vmin,12px)/1 var(--mono);text-transform:uppercase;letter-spacing:.045em;
+  -webkit-touch-callout:none;
+}
+#touchPad button svg {
+  display:block;width:37%;height:37%;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.touch-ui #touchPad #turn {right:calc(var(--pad-edge) + var(--run-size) + 11px)}
+.touch-ui #touchPad #touchZoom {bottom:calc(var(--pad-base) + var(--run-size) + 11px)}
+.touch-ui #touchPad #runFast {
+  width:var(--run-size);height:var(--run-size);color:var(--key-hot);
+  border-color:#ffc791b5;background:#20161096;font-size:clamp(11px,1.52vmin,13px)
+}
+#touchPad #runFast svg {width:45%;height:45%}
+.touch-ui #touchPad #runFast[aria-pressed=true],
+.touch-ui #touchPad #touchZoom[aria-pressed=true],.touch-ui #touchPad #turn:active:enabled {
+  background:var(--key-hot);color:#1c1710;text-shadow:none;border-color:#fff0df
+}
+#touchZoom[aria-pressed=true] .plus {display:none}
+body.touch-ui #breath {
+  left:var(--pad-edge);bottom:calc(var(--pad-base) + var(--pad-size) + 10px);width:var(--pad-size)
+}
+body.touch-ui #routeCue {max-width:calc(100% - 2 * var(--hud-x));padding:0;line-height:1.28}
+body.touch-ui #ask {bottom:var(--hud-bottom);padding:6px 7px 6px 11px}
+body.touch-ui #action {min-height:46px}
+body.touch-ui #interact:not([hidden]),body.touch-ui:has(#packet[hidden]) #interact:not([hidden]) {
+  bottom:calc(var(--pad-base) + var(--run-size) + 11px);left:50%;transform:translateX(-50%);
+  max-width:calc(100% - 2 * (var(--pad-edge) + var(--key-size) + 8px));min-height:48px;
+  padding:9px 12px;text-align:center;text-wrap:balance
+}
+body.touch-ui:has(#interact:not([hidden])) #lookTip{display:none}
+@media (max-width:599px) and (orientation:portrait) {
+  body.touch-ui #interact:not([hidden]),body.touch-ui:has(#packet[hidden]) #interact:not([hidden]) {
+    right:var(--pad-edge);left:auto;transform:none;max-width:calc(100% - 2 * var(--pad-edge) - var(--pad-size) - 9px);
+    bottom:calc(var(--pad-base) + var(--run-size) + var(--key-size) + 21px)
+  }
+  .touch-ui #rule {font-size:12px}
+}
+@media (min-width:600px), (orientation:landscape) {
+  .touch-ui {--pad-base:calc(var(--hud-bottom) + 27px)}
+  body.touch-ui #routeCue,body.touch-ui #ask {
+    max-width:calc(100% - 2 * (var(--pad-edge) + var(--run-size) + var(--key-size) + 19px))
+  }
+  body.touch-ui #interact:not([hidden]),body.touch-ui:has(#packet[hidden]) #interact:not([hidden]){
+    bottom:calc(var(--hud-bottom) + 83px)
+  }
+}
+@media (max-height:475px) {
+  .touch-ui {--pad-size:92px;--key-size:48px;--run-size:60px;--pad-base:calc(var(--hud-bottom) + 17px)}
+  #touchPad #stick::after {display:none}
+  #lookTip {font-size:10px}
+  body.touch-ui #breath {font-size:10px}
+  body.touch-ui #packet span {display:none}
+  body.touch-ui #routeCue{font-size:11px}
+  body.touch-ui #rule{font-size:12px;line-height:1.22}
+  body.touch-ui #ask{left:auto;right:var(--pad-edge);transform:none;max-width:calc(100% - 2 * var(--pad-edge) - var(--pad-size) - 12px)}
+  body.touch-ui #interact:not([hidden]),body.touch-ui:has(#packet[hidden]) #interact:not([hidden]){
+    bottom:calc(var(--hud-bottom) + 68px);max-width:42vw
+  }
+}

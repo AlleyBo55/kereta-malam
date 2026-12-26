@@ -1,0 +1,354 @@
+[
+ {
+  "id": "a01",
+  "who": "Kelvin",
+  "sex": "m",
+  "height": 1.71,
+  "pose": "sit_phone_one",
+  "outfit": {
+   "top": {
+    "kind": "shirt",
+    "c": [
+     0.5,
+     0.6,
+     0.72
+    ]
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.02,
+    0.016,
+    0.014
+   ]
+  },
+  "pos": [
+   -1.13,
+   -6.2
+  ],
+  "rot": 90,
+  "hair": "Hair_S_SideSweptFringe",
+  "lanyard": [
+   0.02,
+   0.1,
+   0.42
+  ],
+  "spread": 0.24
+ },
+ {
+  "id": "c03",
+  "who": "Trey",
+  "sex": "m",
+  "height": 1.7,
+  "pose": "sit_cross",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.36,
+     0.05,
+     0.04
+    ],
+    "p": "plaid",
+    "c2": [
+     0.03,
+     0.03,
+     0.04
+    ],
+    "s": 9
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.035,
+     0.055,
+     0.1
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.03,
+    0.03,
+    0.035
+   ],
+   "sole": [
+    0.024,
+    0.024,
+    0.028000000000000004
+   ]
+  },
+  "pos": [
+   -1.13,
+   0.0
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Messy",
+  "head": [
+   32,
+   0,
+   9
+  ]
+ },
+ {
+  "id": "c04",
+  "who": "Sookja",
+  "sex": "f",
+  "height": 1.54,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "half",
+    "c": [
+     0.5,
+     0.1,
+     0.12
+    ],
+    "p": "kawung",
+    "c2": [
+     0.62,
+     0.45,
+     0.22
+    ],
+    "s": 10
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.05,
+    0.03,
+    0.03
+   ],
+   "sole": [
+    0.04000000000000001,
+    0.024,
+    0.024
+   ]
+  },
+  "pos": [
+   -1.13,
+   0.92
+  ],
+  "rot": 90,
+  "hair": "Hair_S_Updo",
+  "hairc": [
+   0.16,
+   0.15,
+   0.14
+  ],
+  "head": [
+   10,
+   18,
+   0
+  ],
+  "tone": 0
+ },
+ {
+  "id": "s08",
+  "who": "Asha",
+  "sex": "f",
+  "height": 1.6,
+  "pose": "sit_phone_two",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.1,
+     0.24,
+     0.3
+    ],
+    "len": 0.24
+   },
+   "bottom": {
+    "kind": "jeans",
+    "c": [
+     0.012,
+     0.014,
+     0.02
+    ],
+    "b": "micro_weave_denim_N"
+   }
+  },
+  "shoes": {
+   "kind": "sneaker",
+   "c": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "pos": [
+   1.13,
+   -3.9
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.12,
+    0.3,
+    0.36
+   ]
+  },
+  "mask": [
+   0.66,
+   0.66,
+   0.66
+  ],
+  "lift": [
+   1.5,
+   1.85,
+   2.2
+  ]
+ },
+ {
+  "id": "b04",
+  "who": "Jorge",
+  "sex": "m",
+  "height": 1.68,
+  "pose": "sit_lap",
+  "outfit": {
+   "top": {
+    "kind": "jacket",
+    "c": [
+     0.02,
+     0.23,
+     0.07
+    ],
+    "loose": 0.02
+   },
+   "bottom": {
+    "kind": "trousers",
+    "c": [
+     0.014,
+     0.014,
+     0.016
+    ],
+    "b": "micro_weave_plain_normal"
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.04,
+    0.03,
+    0.02
+   ],
+   "sole": [
+    0.032,
+    0.024,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   0.0
+  ],
+  "rot": -90,
+  "hair": "Hair_S_RecedeMessy",
+  "cap": {
+   "kind": "ball",
+   "c": [
+    0.02,
+    0.03,
+    0.025
+   ]
+  },
+  "mustache": "Mustache_S_Full",
+  "head": [
+   14,
+   12,
+   3
+  ],
+  "spread": 0.32
+ },
+ {
+  "id": "d04",
+  "who": "Etta",
+  "sex": "f",
+  "height": 1.56,
+  "pose": "sit_lap_bag",
+  "outfit": {
+   "top": {
+    "kind": "long",
+    "c": [
+     0.075,
+     0.072,
+     0.07
+    ],
+    "len": 0.26
+   },
+   "bottom": {
+    "kind": "skirt",
+    "c": [
+     0.03,
+     0.03,
+     0.032
+    ]
+   }
+  },
+  "shoes": {
+   "kind": "sandal",
+   "c": [
+    0.08,
+    0.04,
+    0.02
+   ],
+   "sole": [
+    0.064,
+    0.032,
+    0.016
+   ]
+  },
+  "pos": [
+   1.13,
+   0.92
+  ],
+  "rot": -90,
+  "hijab": {
+   "c": [
+    0.55,
+    0.34,
+    0.12
+   ]
+  },
+  "bag": {
+   "c": [
+    0.33,
+    0.05,
+    0.05
+   ],
+   "size": [
+    0.3,
+    0.14,
+    0.26
+   ]
+  },
+  "head": [
+   18,
+   6,
+   0
+  ]
+ }
+]

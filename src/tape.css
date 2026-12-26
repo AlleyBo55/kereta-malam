@@ -1,0 +1,125 @@
+/* Camcorder legends are printed over the optical image. Keep the entire
+   deck out of pointer handling, including during signal loss. */
+#tapeDeck {display:contents}
+#record,#tracking,#tapeBattery {display:none}
+.commute.in:not(.finished) #tapeDeck {
+  position:fixed;top:var(--hud-top);left:var(--hud-x);pointer-events:none;z-index:1;
+  display:flex;align-items:center;gap:.9em;color:#f8f9e9;
+  font:700 clamp(13px,1.17vw,18px)/1.2 var(--mono);letter-spacing:.04em;
+  text-shadow:1px 1px #0009,-1px 0 #51787688,0 0 4px #000,0 0 8px #000b
+}
+.commute #tapeDeck #vhs {
+  position:static;transform:none;filter:none;font:inherit;color:inherit;
+  letter-spacing:inherit;text-shadow:inherit
+}
+.commute #record {display:flex;align-items:center;gap:.45em;letter-spacing:.07em}
+#record::before {
+  content:"";width:.62em;height:.62em;background:#ff4a3c;border-radius:50%;
+  box-shadow:0 0 5px #ff241e77,0 1px 2px #100907aa
+}
+.commute #tapeBattery {
+  position:relative;display:block;width:1.72em;height:.86em;
+  border:.115em solid;border-radius:1px;padding:1px;filter:drop-shadow(1px 1px 1px #040505)
+}
+#tapeBattery::before {
+  content:"";display:block;height:100%;
+  background:repeating-linear-gradient(90deg,currentColor 0 calc(33.333% - 1px),transparent 0 33.333%)
+}
+#tapeBattery::after {content:"";position:absolute;right:-.28em;top:20%;height:60%;width:.14em;background:currentColor}
+.thinking #tapeDeck,body:has(#puzzleBox:not([hidden])) #tapeDeck {visibility:hidden}
+.commute.in:not(.finished) #tracking {
+  display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;
+  background:linear-gradient(180deg,#04090a85,transparent 17%,transparent 78%,#03070591)
+}
+@media(prefers-reduced-motion:no-preference) {
+  .commute.in:not(.thinking) #record::before {animation:recordLed 2.4s ease-in-out infinite}
+  .commute.in:is([data-tape=rush],[data-tape=slip]) #tapeDeck {
+    animation:deckSlip .45s steps(1) both
+  }
+  .commute.in:not(.thinking):is([data-tape=rush],[data-tape=slip],[data-tape=drift]) #tracking::after {
+    content:"";position:absolute;inset:0 0 auto;height:7vh;
+    background:linear-gradient(transparent 7%,#fbffe30a 80%,#070b0a25 80%,transparent 95%),
+      repeating-linear-gradient(180deg,#f5f4e210 0 1px,transparent 1px 4px);
+    border-bottom:1px solid #e4ead542;animation:trackingSlip .45s linear both
+  }
+  .commute.in:not(.thinking)[data-tape=drift] #tracking::after {animation:trackingDrift 8s linear infinite}
+  .commute.in:not(.thinking)[data-tape=rush] #tracking::after {animation:trackingSlip .68s linear infinite}
+  body:has(#pauseMenu[open]) #tracking::after,body:has(#pauseMenu[open]) #record::before {animation-play-state:paused}
+}
+@keyframes recordLed {0%,100%{opacity:1} 55%{opacity:.52}}
+@keyframes deckSlip {
+  12% {transform:translate(3px,-1px);text-shadow:2px 0 #c76b57b3,-3px 0 #6ecbbec4,0 1px 3px #000}
+  29% {transform:translate(-1px,1px)}
+  51% {transform:none}
+}
+@keyframes trackingSlip {
+  from {transform:translateY(100vh)}
+  to {transform:translateY(-10vh)}
+}
+@keyframes trackingDrift {
+  0% {transform:translateY(-10vh);opacity:.5}
+  44%,100% {transform:translateY(100vh);opacity:.25}
+}
+
+/* The actual buttons stay 44px square. Keep their live labels for
+   assistive tech and show the full unlock prompt on first interaction. */
+.commute.in #pauseButton,.commute.in #snd {
+  border:1px solid #e1e6d941;background:#04080761;box-shadow:0 2px 5px #02080723;
+  color:#f1f4e6;border-radius:2px
+}
+.commute.in:is([data-audio=on],[data-audio=off]) #snd {
+  padding:0;width:44px;font-size:0;display:grid;place-items:center
+}
+.commute.in:is([data-audio=on],[data-audio=off]) #snd::before {
+  content:"";position:absolute;left:11px;top:11px;width:20px;height:20px;background:currentColor;
+  clip-path:polygon(0 34%,20% 34%,48% 10%,48% 90%,20% 66%,0 66%)
+}
+.commute.in[data-audio=on] #snd::after {
+  content:"";position:absolute;left:12px;top:11px;width:16px;height:16px;
+  border:2px solid transparent;border-right-color:currentColor;border-radius:50%
+}
+.commute.in[data-audio=off] #snd::after {
+  content:"";position:absolute;left:23px;top:16px;width:11px;height:11px;
+  background:linear-gradient(45deg,transparent 42%,currentColor 43% 56%,transparent 57%),
+    linear-gradient(-45deg,transparent 42%,currentColor 43% 56%,transparent 57%);color:#ff9566
+}
+@media(hover:hover) {
+  .commute.in #pauseButton:hover,.commute.in #snd:hover {background:#172221bd;border-color:#efeed58a}
+}
+@media(max-width:395px),(max-width:840px) and (orientation:landscape) {
+  .commute #tapeDeck #vhs {width:8.65ch;overflow:hidden}
+}
+@media(max-width:359px),(max-width:670px) and (orientation:landscape) {
+  .commute #tapeBattery {display:none}
+}
+@media(max-width:460px) {
+  .commute.in[data-audio=locked] #tapeBattery {display:none}
+  .commute.in[data-audio=locked] #snd {font-size:11px;padding-inline:6px}
+  .commute.in[data-audio=locked] #tapeDeck {gap:.54em;font-size:12px}
+  .commute.in[data-audio=locked] #vhs {width:8.65ch;overflow:hidden}
+}
+@media(max-width:840px) and (orientation:landscape) {
+  .commute.in #message {top:var(--hud-top);max-width:calc(100% - 2 * var(--hud-x) - 350px)}
+}
+@media(max-width:645px) and (orientation:landscape) {
+  .commute.in #message {top:calc(var(--hud-top) + 45px);max-width:88vw}
+  .commute.in #punch {flex-direction:row;gap:.7em;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce) {#puzzleBox{animation:none}}
+
+/* Keep the longest bilingual caption clear of the timestamp even in
+   the narrow band between portrait tablets and desktop breakpoints. */
+@media(min-width:841px) {
+  .commute.in #message {max-width:min(54ch,100% - 2 * var(--hud-x) - 428px)}
+}
+@media(max-width:840px) and (orientation:portrait) {
+  .commute.in #message {top:calc(var(--hud-top) + 52px);max-width:min(50ch,100% - 2 * var(--hud-x))}
+}
+body.commute.in:has(#puzzleBox:not([hidden])) #snd {visibility:hidden}
+body.commute.in:has(#puzzleBox:not([hidden])) #pauseButton {right:var(--hud-x)}
+/* Leave the overhead passenger counter readable as Kai passes underneath. */
+@media (orientation:landscape) and (min-height:520px) {
+  body.commute.in[data-empty-aisle] #message {
+    top:auto;bottom:calc(var(--hud-bottom) + 91px);max-width:min(52ch,70vw);
+  }
+}

@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#17120f"><title>Kereta Malam</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23070f0c'/%3E%3Cpath d='M5 11V6h6m10 0h6v5m0 10v5h-6M11 26H5v-5' stroke='%23f3eee1' fill='none' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5333'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#17120f;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas#c:active{cursor:grabbing}
+#lens{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(12,8,6,.36) 100%)}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(28px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(36px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:linear-gradient(to top,rgba(14,10,8,.88),rgba(14,10,8,.25) 60%,rgba(14,10,8,.1));transition:opacity .7s}
+#start.off{opacity:0;pointer-events:none}h1{font-size:clamp(30px,6vw,58px);line-height:1.04;margin:0;font-weight:750;letter-spacing:-.02em;text-wrap:balance}#start #ka{font-weight:600}#rute{list-style:none;margin:0 0 14px;padding:0;display:flex;max-width:520px;font-size:12px}#rute li{flex:1;position:relative;padding-top:15px;line-height:1.35}#rute li:before{content:'';position:absolute;top:3px;left:0;width:8px;height:8px;border-radius:50%;background:#5fca86;z-index:1}#rute li:not(:last-child):after{content:'';position:absolute;top:6px;left:4px;right:-4px;height:2px;background:#2fa558}#rute b{display:block;font-variant-numeric:tabular-nums}#start #warn{font-size:14px;color:#c9beb4}#start p{margin:0;max-width:44ch;font-size:16px;line-height:1.5;color:#eadfd6}
+button{font:inherit;color:inherit;cursor:pointer}#go{align-self:flex-start;border:0;border-radius:8px;background:#d3171e;padding:15px 26px;font-size:17px;font-weight:650;min-width:190px;min-height:50px}#go:disabled{background:#5b4a43;cursor:progress}#go:focus-visible,#snd:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+#hud{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));font-size:14px;line-height:1.4;text-shadow:0 1px 3px #000c;pointer-events:none;opacity:0;transition:opacity .6s}#hud b{display:block;font-size:17px;font-weight:650}
+#snd{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));height:44px;padding:0 14px;border-radius:8px;border:0;background:#17120fb0;font-size:14px;opacity:0;pointer-events:none;transition:opacity .6s}#jump{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));font-size:14px;background:#17120fb0;border-radius:8px;padding:0 4px 0 14px;height:44px;display:flex;align-items:center;gap:6px;opacity:0;pointer-events:none;transition:opacity .6s}#pick{font:inherit;font-weight:650;color:#fff;background:transparent;border:0;height:44px;max-width:46vw}@media(max-width:520px){#jump{font-size:0;padding:0 4px 0 10px}#pick{font-size:14px;max-width:52vw}}#pick option{color:#17120f}#pick:focus-visible{outline:3px solid #ffd23f}#osm{max-width:44vw;text-align:right;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font-size:11px;color:#fffc;text-shadow:0 1px 2px #000;pointer-events:none}.in #hud,.in #snd,.in #jump{opacity:1}.in #snd,.in #jump{pointer-events:auto}
+#eye,#nxt{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 52px);right:max(14px,env(safe-area-inset-right));height:44px;padding:0 14px;border-radius:8px;border:0;background:#17120fb0;font-size:14px;opacity:0;pointer-events:none;transition:opacity .6s}#nxt{top:calc(max(14px,env(safe-area-inset-top)) + 104px)}.in #eye,.cc #nxt{opacity:1;pointer-events:auto}#eye:focus-visible,#nxt:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+#ts,#ch{position:fixed;display:none;font:700 clamp(13px,1.7vw,22px)/1.1 "Courier New",ui-monospace,monospace;white-space:pre;color:#f4f4f0;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000;pointer-events:none}#ts{left:max(16px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top))}#ch{right:max(16px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 34px)}.cc #ts,.cc #ch{display:block}#vhs{position:fixed;display:none;right:max(7vw,env(safe-area-inset-right));bottom:max(9vh,env(safe-area-inset-bottom));font:600 clamp(20px,2.9vw,38px)/1.08 ui-monospace,"Roboto Mono","Courier New",monospace;transform:scaleX(.74);transform-origin:100% 100%;filter:blur(.5px);white-space:pre;color:#f2f2ec;text-shadow:1.5px 0 #0009,0 1.5px #0009;pointer-events:none;letter-spacing:.02em}.night #vhs{display:block}.night #jump,.night #eye,.night #lens,.night #osm,.night #hud{opacity:0!important;pointer-events:none!important}
+.cc #hud,.cc #jump,.cc #lens{display:none}
+#stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #ffffff66;background:#0003;display:none;pointer-events:none}#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#ffffffb0}
+</style></head><body><canvas id="c" tabindex="-1" aria-label="First-person view inside a KRL carriage"></canvas><div id="lens"></div><div id="stick" aria-hidden="true">
+  <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M44 13l6-6 6 6M87 44l6 6-6 6M44 87l6 6 6-6M13 44l-6 6 6 6"/>
+  </svg><i></i>
+</div>
+<div id="hud"><span id="dir">To Tanah Abang</span><b id="next"></b></div><label id="jump">Jump to <select id="pick"></select></label><div id="osm">© OpenStreetMap contributors</div><span id="ts"></span><span id="ch"></span>
+<div id="tapeDeck">
+  <span id="record" aria-hidden="true">REC</span>
+  <span id="vhs"></span>
+  <i id="tapeBattery" aria-hidden="true"></i>
+</div>
+<div id="tracking" aria-hidden="true"></div>
+<button id="eye" type="button">CCTV</button><button id="nxt" type="button">Switch camera</button><button id="snd" type="button">Sound on</button>
+<div id="breath" hidden><span id="breathText"></span><div><i id="energy"></i></div></div>
+<div id="runHint" hidden>Hold <kbd>Shift</kbd> <span>to run</span></div>
+<div id="touchPad" role="group" aria-label="Touch controls" hidden>
+  <span id="lookTip" aria-hidden="true">Drag to look</span>
+  <button id="touchZoom" type="button" aria-label="Zoom in" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7 10h6"/><path class="plus" d="M10 7v6"/></svg>
+    <span>Zoom</span>
+  </button>
+  <button id="runFast" type="button" aria-label="Hold to run, drag to look" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="15.7" cy="4" r="2.1" fill="currentColor" stroke="none"/><path d="m5 11 3-4 5.4.3 2.9 4.4 4.2-.1M13 8l-3.4 6 5.9 2.6 1.4 5M9.7 14l-2.9 5H2"/></svg>
+    <span>Run</span>
+  </button>
+</div>
+<section id="puzzleBox" role="dialog" aria-labelledby="puzzleTitle" hidden>
+  <article>
+    <header><span id="signalId"></span><span id="bank"></span></header>
+    <h2 id="puzzleTitle"></h2>
+    <p id="blurb"></p>
+    <div id="clue"></div>
+    <div id="research" hidden>
+      <a href="https://www.google.com/search?q=KAI+Commuter+KRL+Rangkasbitung+Line+route+Palmerah+to+Sudimara+station+map" target="_blank" rel="noopener noreferrer">Search Google ↗</a>
+      <button type="button" id="localClue" aria-expanded="false" aria-controls="mapClue">Check ticket</button>
+      <small>Train clock paused</small>
+      <p id="mapClue" hidden>You recognize the handwriting on the back of your ticket. It’s yours. “Pondok Ranji is in the middle. Jurangmangu is the last stop before Sudimara. Rawa Buntu and Serpong are too far.”</p>
+    </div>
+    <div id="answer" aria-live="polite"></div>
+    <div id="options"></div>
+    <footer><button type="button" id="codeHint" aria-controls="feedback" hidden>Show hint</button><button type="button" id="erase">Undo</button><span id="reward">+1,250 pts</span></footer>
+    <div id="feedback" role="status"></div>
+  </article>
+</section>
+<div id="platformFade" aria-hidden="true" hidden></div>
+<aside id="message" hidden role="status" aria-atomic="true"><small id="sender"></small><span id="callID" lang="id" hidden></span><span id="line"></span></aside>
+<section id="thoughtScreen" role="dialog" aria-modal="true" aria-labelledby="thoughtID" aria-describedby="thoughtEN" hidden>
+  <article>
+    <header id="thoughtSpeaker">Kai</header>
+    <div aria-live="polite" aria-atomic="true">
+      <p id="thoughtID" lang="id"></p>
+      <p id="thoughtEN" lang="en"></p>
+    </div>
+    <footer><span id="thoughtIndex"></span><button id="thoughtNext" type="button">Next / Lanjut</button><button id="keepPacket" type="button" hidden>Keep it / Simpan</button></footer>
+  </article>
+</section>
+<aside id="punch" aria-label="Cars cleared and score" hidden>
+  <span id="count"></span><span id="liveScore"></span>
+</aside>
+<aside id="packet" hidden><img alt=""><span>Indomie Mi Goreng</span></aside>
+<button type="button" id="interact" hidden></button>
+<div id="routeCue" hidden>
+  <div><span id="direction"></span><span id="rule"></span></div>
+  <button type="button" id="turn" aria-label="Turn around"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 20V10a7 7 0 0 0-14 0v5m-4-4 4 4 4-4"/></svg>Turn</button>
+</div>
+<div id="ask" hidden>
+  <div><small id="atStop"></small><span id="hint"></span></div>
+  <button id="action" type="button" disabled>Step off</button>
+</div>
+<section id="end" aria-labelledby="ending" hidden>
+  <div>
+    <small>Sudimara &nbsp; / &nbsp; 23:57 WIB</small>
+    <h2 id="ending"></h2>
+    <p id="after"></p>
+    <p id="last"></p>
+    <div id="rankings"></div>
+    <button id="again" type="button">Play again</button>
+  </div>
+</section>
+<main id="start">
+  <header id="service">
+    <svg width="38" height="28" viewBox="0 0 38 28" fill="none" aria-hidden="true"><path d="M1 4h36M5 12h28M10 20h18" stroke="currentColor" stroke-width="4"/><path d="M12 1 4 27M26 1l8 26" stroke="currentColor" stroke-width="2.3"/></svg>
+    <span id="ka"><span>KA 1804 &nbsp; / &nbsp; </span>Rangkasbitung Line</span>
+    <button id="showScores" type="button">Leaderboard</button>
+    <button id="aboutButton" type="button" aria-haspopup="dialog" aria-controls="artCredits">About</button>
+  </header>
+  <div id="poster">
+    <div id="departure"><span class="station">R</span>Palmerah <span class="serviceDash"></span> 23:36 WIB</div>
+    <h1 id="title">Kereta <span>Malam</span></h1>
+    <p id="premise">Kai, 26, catches the last train to Rangkasbitung. His stop, Sudimara, is four stops away. His sister calls. Why is his bedroom light on?</p>
+    <div id="mission"><strong>Make it through all seven cars and get off at Sudimara.</strong><br>Walk to the end of car one. Swim through car two.<br><span id="walkHint"></span></div>
+    <div id="boarding">
+      <button id="go" type="button" disabled>Loading</button>
+      <button id="helpButton" aria-expanded="false" aria-controls="help" type="button">How to play</button>
+    </div>
+    <aside id="help" hidden>
+      <p id="rules"><strong>Get off at Sudimara.</strong> Walk through the first car. Look down to see Kai’s shoes. In car two, pick up the floating packet and swim to the far door. In car three, give it to the woman or walk past her. Check the route map in car four. In car five, walk past the first set of side doors. Keep going or turn around to meet the pocong. Either end of the car leads to car six. From there, follow the signs to the exit.</p>
+      <p id="how"></p>
+      <p id="cost">Earn 1,000 points per car. In cars three and five, you only earn those points if you share. Each puzzle is worth 1,250 points. Each mistake costs 250. The time bonus starts at 250 and drops by one point every two seconds for five minutes, then every 15 seconds until it runs out. Ranked time includes pauses and puzzles. It starts when you board and stops when you leave car seven.</p>
+    </aside>
+    <button type="button" id="testAudio" aria-pressed="false">Play music</button>
+  </div>
+  <footer id="timetable">
+    <ol id="rute" aria-label="Timetable in Western Indonesian Time">
+      <li>Palmerah<b>23:36</b></li><li>Kebayoran<b>23:42</b></li><li>Pondok Ranji<b>23:50</b></li><li>Jurangmangu<b>23:53</b></li><li>Sudimara<b>23:57</b></li>
+    </ol>
+    <p id="warn">Headphones recommended</p>
+  </footer>
+</main>
+<dialog id="artCredits" aria-labelledby="aboutTitle">
+  <header>
+    <div><small>Kereta Malam &nbsp; / &nbsp; 23:36 WIB</small><h2 id="aboutTitle">About the game</h2></div>
+    <form method="dialog"><button autofocus type="submit" aria-label="Close About">Close</button></form>
+  </header>
+  <div class="creditsBody" tabindex="0">
+    <p>Kai has seven cars to get through before the last train to Rangkasbitung reaches his stop, Sudimara.</p>
+    <h3>Sketchfab models</h3>
+    <ul>
+      <li><a href="https://sketchfab.com/3d-models/pocong-scary-d67d45b786cb4b69b345aef43ea4f59b" target="_blank" rel="noopener noreferrer">Pocong (Scary)</a><span>fdhlan21</span><small>Adapted the shroud for car five and animated the jaw. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small></li>
+      <li><a href="https://sketchfab.com/3d-models/full-body-scan-clean-pose-ae9559912f6240a8a87057911b69edd0" target="_blank" rel="noopener noreferrer">Full Body Scan - Clean Pose</a><span>OverseerThuror</span><small>Optimized, rigged and animated the man smoking in car five. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small></li>
+    </ul>
+    <h3>Passengers, props and route</h3>
+    <p class="creditNote">The office at Pulang, the startup where Kai used to work, was built in Three.js. The screens show how Figma, VS Code, Stack Overflow, Jira and Slack looked in 2019. The drinks, water jugs and Kapal Api sachets are based on designs from Jaga Minimarket. The takeaway cups and sandals are modeled after the <a href="https://about.starbucks.com/history/the-evolution-of-our-logo/" target="_blank" rel="noopener noreferrer">Starbucks siren</a> cup and the <a href="https://www.blibli.com/p/sandal-swallow-original-tipe-05-biru-size-9-12/ps--SWS-70050-00064" target="_blank" rel="noopener noreferrer">Swallow Classic 05</a>.</p>
+    <p class="creditNote">The view from the office windows comes from <a href="https://commons.wikimedia.org/wiki/File:SCBD,_Jakarta.jpg" target="_blank" rel="noopener noreferrer">SCBD, Jakarta</a> by Muhammad Rasyid Prabowo, resized and toned for the scene, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>. The adapted picture is shared under the same license.</p>
+    <p class="creditNote">The train passengers use <a href="https://www.metahuman.com/license" target="_blank" rel="noopener noreferrer">MetaHuman</a> characters by Epic Games, dressed and posed for the carriage.</p>
+    <p class="creditNote">Packaging textures use <a href="https://www.indomie.co.id/Product/Category/1" target="_blank" rel="noopener noreferrer">Indomie Mi Goreng</a> artwork and a <a href="https://www.static-src.com/wcsstore/Indraprastha/images/catalog/full/87/MTA-21622182/gudang-garam_gudang-garam-international-merah-12-box_full01.jpg" target="_blank" rel="noopener noreferrer">Gudang Garam International Filter</a> photo from Blibli via Jaga Minimarket.</p>
+    <p class="creditNote">Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+    <h3>Music and voices</h3>
+    <p class="creditNote">OpenAI Sound generated the original score, including <i>Lampu Kamar</i>, <i>Dua Garpu</i>, <i>Lembur</i> and <i>Sampai Juga</i>. It also generated the train sounds, station announcements, Kai’s voice and the closing conversation at Sudimara. His sister’s earlier calls use OpenAI’s GPT-Realtime voice.</p>
+    <section id="activityNote" hidden>
+      <h3>Ranked journeys</h3>
+      <p class="creditNote">The game server uses a browser cookie to verify scores and count active players. It records progress, scores, device type and approximate country and city when available. The activity page groups journeys without a nickname. Only scores you submit with a nickname appear on the public leaderboard.</p>
+    </section>
+  </div>
+</dialog>
+<script type="module" src="/src/main.js"></script></body></html>
