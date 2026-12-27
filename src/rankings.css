@@ -25,7 +25,7 @@
 .rankSummary b {font:500 clamp(16px,2vw,22px)/1.35 var(--rank-font)}
 .rankSummary div:first-child b,#scoreDialog td:last-child {color:var(--rank-accent)}
 .rankSummary button {margin-left:auto}
-#rankings form {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+#rankings .scoreEntry {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
 #rankings label,#rankNotice {font:13px/1.45 var(--rank-font);color:var(--rank-ink)}
 #rankings label {grid-column:1/-1}
 #rankings label span {color:var(--rank-dim)}
@@ -33,8 +33,8 @@
   min-width:0;border:1px solid #d7d0bb75;border-radius:2px;color:var(--rank-ink);background:#0a0b09e0;
   font:16px var(--rank-font);padding:8px 10px;user-select:text;-webkit-user-select:text;
 }
-#rankings form button {color:var(--rank-accent);background:#251912}
-#rankings form button:disabled {cursor:progress;opacity:.75}
+#rankings .scoreEntry button {color:var(--rank-accent);background:#251912}
+#rankings .scoreEntry button:disabled {cursor:progress;opacity:.75}
 #rankNotice {margin:10px 0 0;text-wrap:pretty}
 #rankNotice:empty {margin:0}
 #rankNotice[data-error],#scoreDialog [data-error] {color:var(--rank-accent)}
@@ -112,4 +112,4 @@
   #scoreDialog nav select {padding-inline:5px}
 }
 #rankings .rankBonus {margin-top:8px;color:var(--rank-dim);font:12px/1.6 var(--rank-font);text-wrap:balance}
-#rankings form[hidden] {display:none}
+#rankings .scoreEntry[hidden] {display:none}

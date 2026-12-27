@@ -62,42 +62,82 @@ function render({summary,rows,total,pageSize,page:current,now}){
   $('page').max=pages
   if(document.activeElement!==$('page'))$('page').value=page
 }
+// Reuse a filter's result only within this tab. Never persist activity data.
+const recent=new Map(),inFlight=new Map()
+let displayed
+function requestPage(query){
+  const existing=inFlight.get(query)
+  if(existing)return existing.promise
+  // Going back to a tab while it loads can reuse its request. Bound the
+  // outstanding work even when someone rapidly changes pages or filters.
+  if(inFlight.size>=3){
+    const oldest=inFlight.keys().next().value
+    inFlight.get(oldest).controller.abort()
+    inFlight.delete(oldest)
+  }
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),10000)
+  const promise=fetch('/api/activity?'+query,{cache:'no-store',signal:controller.signal})
+    .then(async response=>{
+      if(response.status===403)return null
+      if(!response.ok)throw Error()
+      const data=await response.json()
+      if(controller.signal.aborted || !data?.summary || !Array.isArray(data.rows))throw Error()
+      if(recent.size>=12)recent.delete(recent.keys().next().value)
+      recent.set(query,{data,expires:Date.now()+10000})
+      return data
+    }).finally(()=>{
+      clearTimeout(timeout)
+      if(inFlight.get(query)?.controller===controller)inFlight.delete(query)
+    })
+  inFlight.set(query,{controller,promise})
+  return promise
+}
 async function load(refresh=false){
   clearTimeout(timer)
-  pending?.abort()
-  const request=pending=new AbortController()
-  const timeout=setTimeout(()=>request.abort(),10000)
-  list.setAttribute('aria-busy','true')
-  $('refresh').disabled=true
-  if(!refresh) {
-    list.querySelector('table').hidden=true
-    list.querySelector('.paging').hidden=true
-    $('empty').hidden=false
-    text('empty','Loading journeys…')
+  const query=new URLSearchParams({group,status:status.value,scope:scope.value,page}).toString()
+  const request=pending=Symbol()
+  const cached=recent.get(query)
+  const reuse=!refresh && cached && cached.expires>Date.now()
+  $('error').hidden=true
+  if(!reuse){
+    recent.delete(query)
+    list.setAttribute('aria-busy','true')
+    $('refresh').disabled=true
+    if(displayed!==query){
+      list.querySelector('table').hidden=true
+      list.querySelector('.paging').hidden=true
+      $('empty').hidden=false
+      text('empty','Loading journeys…')
+    }
   }
-  const query=new URLSearchParams({group,status:status.value,scope:scope.value,page})
   try {
-    const response=await fetch('/api/activity?'+query,{cache:'no-store',signal:request.signal})
+    const data=reuse ? cached.data : await requestPage(query)
     if(pending!==request)return
-    if(response.status===403){
+    if(!data){
+      recent.clear()
+      for(const item of inFlight.values())item.controller.abort()
+      inFlight.clear()
+      displayed=null
+      for(const key of ['online','recent','journeys','finished','anonymous','rate','updated'])text(key,'—')
+      list.querySelector('tbody').replaceChildren()
+      text('range','')
+      list.querySelector('table').hidden=list.querySelector('.paging').hidden=true
       text('error','Open this page on the computer running the game server.')
       $('error').hidden=false
       $('empty').hidden=true
       return
     }
-    if(!response.ok)throw Error()
-    const data=await response.json()
-    if(pending!==request)return
     render(data)
-    $('error').hidden=true
+    displayed=query
   }catch{
     if(pending!==request)return
+    recent.delete(query)
     text('updated','Offline')
     $('empty').hidden=true
     text('error','Couldn’t refresh activity. Check the game server and try again.')
     $('error').hidden=false
   }finally{
-    clearTimeout(timeout)
     if(request===pending){
       pending=null
       list.setAttribute('aria-busy','false')
@@ -135,6 +175,6 @@ $('page').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
 $('refresh').onclick=()=>load(true)
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)clearTimeout(timer)
-  else load(true)
+  else load()
 })
 load()
