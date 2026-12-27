@@ -5,9 +5,24 @@ import { questions } from './js-questions.js'
 // are outside the run. Network traffic stays off the render and input paths.
 const unavailable='This run could not be verified. Start a new journey to submit a score.'
 
+function validReceipt(data,message) {
+  if(data.action==='submit')return Number.isSafeInteger(message?.rank)&&message.rank>0
+  if(typeof message?.ticket!=='string'||!message.ticket)return false
+  if(data.action==='start')return typeof message.run==='string'&&message.run&&
+    Number.isInteger(message.question)&&questions[message.question]
+  const final=data.move.type==='cross'&&data.move.car===TOTAL_CARS&&!data.move.back
+  if(!final)return message.result==null
+  const result=message.result
+  return Number.isSafeInteger(result?.score)&&Number.isSafeInteger(result.seconds)&&Number.isSafeInteger(result.mistakes)
+}
+
 async function send(data) {
   const body=JSON.stringify(data)
-  for(let retry=0;retry<2;retry++) {
+  const advice=data.action==='submit'?'Try submitting again with the same nickname.':'Start a new journey to try again.'
+  const invalid='The leaderboard sent an invalid response. '+advice
+  let timingRetries=0,transportRetries=0
+  for(;;) {
+    let failure,delay
     const controller=new AbortController()
     const timer=setTimeout(()=>controller.abort(),9000)
     try {
@@ -15,15 +30,30 @@ async function send(data) {
         method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
         headers:{'Content-Type':'application/json'},body
       })
-      if(!res.headers.get('content-type')?.includes('application/json'))return {error:unavailable}
-      const message=await res.json()
-      if(res.ok)return message
-      if(res.status<500)return {error:message.error||unavailable}
-    } catch {
-      // The server accepts an identical retry after a lost acknowledgement.
+      if(res.status>=500) {
+        await res.text()
+        failure='The leaderboard is temporarily unavailable. '+advice
+      } else {
+        if(!res.headers.get('content-type')?.includes('application/json'))return {error:invalid}
+        const message=await res.json()
+        if(res.ok)return validReceipt(data,message)?message:{error:invalid}
+        const wait=message?.retryAfterMs
+        if(data.action!=='event'||res.status!==409||!Number.isSafeInteger(wait)||wait<1||wait>7000) {
+          return {error:typeof message?.error==='string'&&message.error||invalid}
+        }
+        if(timingRetries++>=2)return {error:'The leaderboard could not verify this step in time. '+advice}
+        delay=wait+50
+      }
+    } catch(e) {
+      if(controller.signal.aborted||e?.name==='AbortError')failure='The leaderboard request timed out. '+advice
+      else if(e instanceof SyntaxError)return {error:invalid}
+      else failure='Could not reach the leaderboard. Check your connection. '+advice
     } finally { clearTimeout(timer) }
+    // A delayed earlier step can compress the interval between valid moves.
+    // Wait in the score queue only and replay exactly the same ticket and move.
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
+    else if(transportRetries++>=1)return {error:failure}
   }
-  return {error:'Could not reach the leaderboard. Check your connection and try again.'}
 }
 
 export function startRankedRun(n) {
@@ -41,7 +71,7 @@ export function startRankedRun(n) {
       method:'POST',credentials:'same-origin',keepalive:!active,
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'presence',run:proof.run,ticket:proof.ticket,active})
-    }).catch(()=>{})
+    }).then(response=>response.text()).catch(()=>{})
     if(active)heartbeat=setTimeout(presence,30000)
   }
   function stop() {
@@ -50,7 +80,7 @@ export function startRankedRun(n) {
   }
   const device=n.deviceHint
   let queue=send({action:'start',device}).then(message=>{
-    if(!message.run||!message.ticket||!Number.isInteger(message.question)||!questions[message.question])error=message.error||unavailable
+    if(!message.ticket)error=message.error||unavailable
     else {
       proof=message
       if(frozen)return

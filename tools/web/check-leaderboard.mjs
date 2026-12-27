@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { scoreFor, timeBonus } from '../../src/score.js'
 import { questions } from '../../src/js-questions.js'
 import { makePuzzle } from '../../src/puzzles.js'
+import { startRankedRun } from '../../src/ranked-run.js'
 import { createLeaderboard } from './leaderboard.mjs'
 
 assert.equal(questions.length,50)
@@ -176,7 +177,9 @@ try {
       const delay=give ? 5400 : back ? 2600 : 6600
       tick(delay-1)
       const exit=play.envelope({type:'cross',car:5,back})
-      assert.equal((await post(exit)).status,409,'car five exited too early')
+      const early=await post(exit)
+      assert.equal(early.status,409,'car five exited too early')
+      assert.equal(early.data.retryAfterMs,1)
       await play.cross(5,1,back)
       tick(10000)
       const skip=play.envelope({type:'cross',car:6,back:false})
@@ -200,14 +203,20 @@ try {
     await play.cross(5)
     const {answer,choices}=questions[play.question]
     const move={type:'answer',id:'javascript',input:[answer]}
-    assert.equal((await post(play.envelope(move))).status,409,'instant answer')
-    tick(1000)
+    const early=await post(play.envelope(move))
+    assert.equal(early.status,409,'instant answer')
+    assert.equal(early.data.retryAfterMs,80)
     for(const invalid of [
       {...move,question:(play.question+1)%questions.length},
       {...move,id:'knocks',input:['Left','Right','Left','Left','Right']},
       {...move,input:answer}, {...move,input:[]}, {...move,input:[answer,answer]},
       {...move,input:['not a listed output']}
-    ])assert.equal((await post(play.envelope(invalid))).status,409)
+    ]){
+      const malformed=await post(play.envelope(invalid))
+      assert.equal(malformed.status,409)
+      assert.equal(malformed.data.retryAfterMs,undefined)
+    }
+    tick(1000)
     const wrong=choices.find(v=>v!==answer)
     assert.equal(typeof wrong,'string')
     const attempt=await play.answer('javascript',[wrong])
@@ -260,6 +269,7 @@ try {
     const saved=await post(play.submission('Jalan'))
     assert.equal(saved.data.rank,221)
     assert.equal(saved.data.total,200)
+    assert.equal(saved.data.scores.length,200)
   })
   const db=new DatabaseSync(large,{readOnly:true})
   assert.equal(db.prepare('SELECT count(*) AS n FROM runs').get().n,221)
@@ -275,7 +285,10 @@ try {
     const a=await start()
     const first={type:'cross',car:1,back:false}
     assert.equal((await post(a.submission('Kai'))).status,409)
-    assert.equal((await post(a.envelope(first))).status,409,'too fast')
+    const early=await post(a.envelope(first))
+    assert.equal(early.status,409,'too fast')
+    assert.equal(early.data.retryAfterMs,6200)
+    assert.equal((await post(a.envelope({...first,car:3}))).data.retryAfterMs,undefined)
     tick(8300)
     assert.equal((await post(a.envelope(first),{cookie:''})).status,403)
     assert.equal((await post(a.envelope(first),{cookie:'krl_board='+'a'.repeat(43)})).status,410)
@@ -283,10 +296,16 @@ try {
     assert.equal((await post(a.envelope({...first,back:'false'}))).status,409)
     const ack=await a.event(first)
     assert.deepEqual((await post(ack.input)).data,ack.data)
-    assert.equal((await post({...ack.input,move:{type:'packet'}})).status,409)
-    assert.equal((await post(a.envelope({type:'packet'}))).status,409,'item before reachable')
+    const wrongTicket=await post({...ack.input,move:{type:'packet'}})
+    assert.equal(wrongTicket.status,409)
+    assert.equal(wrongTicket.data.retryAfterMs,undefined)
+    const packet=await post(a.envelope({type:'packet'}))
+    assert.equal(packet.status,409,'item before reachable')
+    assert.equal(packet.data.retryAfterMs,1800)
     await a.cross(2)
-    assert.equal((await post(a.envelope({type:'gift'}))).status,409)
+    const missingPacket=await post(a.envelope({type:'gift'}))
+    assert.equal(missingPacket.status,409)
+    assert.equal(missingPacket.data.retryAfterMs,undefined)
     await a.cross(3)
     assert.equal((await post(a.envelope({type:'cross',car:4,back:false}))).status,409)
     assert.equal((await post(a.envelope({type:'answer',id:'route',input:['x','y','z']}))).status,409)
@@ -301,7 +320,81 @@ try {
     tick(60000)
     await start()
   })
+
+  // Run the actual client queue against the local SQLite server. A 2.8 s
+  // delay on the route answer leaves only 6.2 s until car four's exit.
+  await exercise(dbFile('jitter'),async ({url,tick})=>{
+    const rawFetch=globalThis.fetch
+    globalThis.location=new URL(url)
+    globalThis.document={hidden:false,addEventListener(){},removeEventListener(){}}
+    try {
+      const exits=[],submissions=[]
+      let cookie=''
+      globalThis.fetch=async (path,options)=>{
+        const {action,move}=JSON.parse(options.body)
+        if(move?.type==='answer')tick(move.id==='route'?5300:2500)
+        else if(move?.car===4){
+          tick(exits.length?400:6200)
+          exits.push(options.body)
+        } else if(move)tick(9000)
+        const headers={...options.headers,origin:location.origin,cookie}
+        const response=await rawFetch(new URL(path,url),{...options,headers})
+        if(action==='start')cookie=response.headers.get('set-cookie').split(';')[0]
+        if(action==='submit'){
+          submissions.push(options.body)
+          if(submissions.length===1){
+            await response.text()
+            throw new DOMException('Acknowledgement lost','AbortError')
+          }
+        }
+        return response
+      }
+      const run=startRankedRun({deviceHint:'desktop'})
+      await run.result()
+      for(let car=1;car<=7;car++){
+        run.cross({cleared:car-1},false)
+        const p=makePuzzle(car,run.question)
+        if(p)run.answer({...p,input:p.answer})
+      }
+      const result=await run.result()
+      assert.equal(exits.length,2)
+      assert.equal(exits[0],exits[1])
+      assert.equal(result.seconds,71)
+      assert.equal(result.score,scoreFor(0,71))
+      const saved=await run.submit('Kai')
+      assert.equal(saved.rank,1)
+      assert.equal(saved.total,1)
+      assert.equal(submissions.length,2)
+      assert.equal(submissions[0],submissions[1])
+
+      for(const body of ['{}','null','{"rank":0}','{']){
+        globalThis.fetch=async ()=>new Response(body,{headers:{'Content-Type':'application/json'}})
+        assert.match((await run.submit('Kai')).error,/invalid response/)
+      }
+      let aborted=0
+      globalThis.fetch=async ()=>{aborted++;throw new DOMException('Timeout','AbortError')}
+      assert.match((await run.submit('Kai')).error,/timed out/)
+      assert.equal(aborted,2)
+
+      for(const retryAfterMs of [undefined,0,7001,1]){
+        let attempts=0
+        globalThis.fetch=async (_,options)=>{
+          if(JSON.parse(options.body).action==='start')return Response.json({run:randomUUID(),ticket:'a'.repeat(43),question:0})
+          attempts++
+          return Response.json({error:'Conflict',retryAfterMs},{status:409})
+        }
+        const conflict=startRankedRun({deviceHint:'desktop'})
+        conflict.cross({cleared:0},false)
+        assert.ok((await conflict.result()).error)
+        assert.equal(attempts,retryAfterMs===1?3:1)
+      }
+    } finally {
+      globalThis.fetch=rawFetch
+      delete globalThis.document
+      delete globalThis.location
+    }
+  })
 } finally {
   rmSync(dir,{recursive:true,force:true})
 }
-console.log('Passed migrations, complete runs, duplicate scores, top 200, clock, 50 JavaScript questions and session checks.')
+console.log('Passed migrations, complete runs, duplicate scores, top 200, clock, 50 JavaScript questions, session and network retry checks.')

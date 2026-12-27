@@ -53,15 +53,20 @@ function journeyPuzzle(s) {
 // Allow for latency, the shorter starting/last stretches and turning back
 // at the first door in the fifth car. Puzzles stop movement but not time.
 const crossingFloor = [6200, 7000, 6600, 6600, 6600, 6600, 5200]
+// Ordered requests can arrive close together after an earlier network delay.
+// Only a valid move blocked solely by time gets a retry hint. The ticket
+// and the score clock stay unchanged until the server accepts the move.
 function advance(s, move, now) {
   if (now < s.last || s.result || !move) return false
   if (s.puzzle) {
     if (!fields(move, ['type','id','input']) || move.type !== 'answer' || move.id !== s.puzzle) return false
     const p = journeyPuzzle(s)
-    if (!p || p.id !== s.puzzle || now - s.entered < (p.id === 'knocks' ? 450 : 80)) return false
+    if (!p || p.id !== s.puzzle) return false
     const { answer } = p
     const input = move.input
     if (!Array.isArray(input) || input.length !== answer.length || input.some(v => !p.choices.includes(v))) return false
+    const ready = s.entered + (p.id === 'knocks' ? 450 : 80)
+    if (now < ready) return { retryAfterMs: ready - now }
     if (input.every((v, i) => v === answer[i])) {
       s.puzzle = null
       s.solved++
@@ -73,22 +78,24 @@ function advance(s, move, now) {
     if (!fields(move, ['type'])) return false
     // Both handovers take place partway through an unskippable interaction.
     // Even in reduced motion the player cannot leave until control returns.
-    const elapsed = now - s.entered
-    if (move.type === 'packet' && s.cleared === 1 && !s.packet && elapsed >= 1800) {
-      s.packet = true
-    } else if (move.type === 'gift' && s.cleared === 2 && s.packet && !s.gift && elapsed >= 2500) {
-      s.gift = true
-      s.release = now + 950
-    } else if (move.type === 'garpit' && s.cleared === 4 && !s.garpit && elapsed >= 4200) {
-      s.garpit = true
-      s.release = now + 5400
-    } else return false
+    const item = move.type
+    let minimum
+    if (item === 'packet' && s.cleared === 1 && !s.packet) minimum = 1800
+    else if (item === 'gift' && s.cleared === 2 && s.packet && !s.gift) minimum = 2500
+    else if (item === 'garpit' && s.cleared === 4 && !s.garpit) minimum = 4200
+    else return false
+    const ready = s.entered + minimum
+    if (now < ready) return { retryAfterMs: ready - now }
+    s[item] = true
+    if (item === 'gift') s.release = now + 950
+    if (item === 'garpit') s.release = now + 5400
     return true
   }
   if (!fields(move, ['type','car','back']) || move.car !== s.cleared + 1 || typeof move.back !== 'boolean') return false
   const correct = advancesCar(move.car,move.back)
   const minimum = move.back ? (correct ? 2600 : 1600) : crossingFloor[s.cleared]
-  if (now < (s.release ?? 0) || now - s.entered < minimum) return false
+  const ready = Math.max(s.release ?? 0, s.entered + minimum)
+  if (now < ready) return { retryAfterMs: ready - now }
   s.entered = now
   if (!correct) {
     s.mistakes = Math.min(999, s.mistakes + 1)
@@ -217,7 +224,12 @@ function openScores(file) {
         // A lost response may be retried only for the exact previous move.
         const proof = digest(JSON.stringify([data.ticket, data.move]))
         if (state.previous !== proof) {
-          if (state.ticket !== data.ticket || !advance(state, data.move, now)) return conflict
+          if (state.ticket !== data.ticket) return conflict
+          const accepted = advance(state, data.move, now)
+          if (accepted?.retryAfterMs) {
+            return { status:409, body:{error:'This step arrived too early.', retryAfterMs:accepted.retryAfterMs} }
+          }
+          if (!accepted) return conflict
           state.last = now
           state.previous = proof
           state.ticket = random()
@@ -236,7 +248,7 @@ function openScores(file) {
       }
       const id = existing?.id ?? first.get(data.run).id
       const position = rank.get(score, score, seconds, mistakes, id).rank
-      return { status:existing ? 200 : 201, body:{rank:position, result:state.result, ...page(0,pageSize)} }
+      return { status:existing ? 200 : 201, body:{rank:position, result:state.result, ...page(0,top)} }
     })
   }
   const reader=dashboardReader(file)

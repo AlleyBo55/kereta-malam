@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Player activity · Kereta Malam</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/activity?group=stage&amp;status=all&amp;scope=all&amp;page=1">
   <link rel="stylesheet" href="/activity.css">
   <script type="module" src="/activity.js"></script>
 </head>
@@ -53,8 +54,8 @@
       </div>
     </div>
     <div id="list" aria-busy="true">
-      <table aria-label="Journey breakdown"><thead></thead><tbody></tbody></table>
-      <p id="empty">Loading journeys…</p>
+      <table aria-label="Journey breakdown" hidden><thead></thead><tbody></tbody></table>
+      <p id="empty" role="status">Loading journeys…</p>
       <div class="paging" hidden>
         <span id="range" role="status"></span>
         <div id="pages">
