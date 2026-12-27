@@ -1,6 +1,6 @@
 # Kereta Malam credits
 
-Gameplay was developed with GPT-6.3 Astra in Codex. Some visual assets were created with Claude Opus 5.6. The game runs on Three.js, WebGL 2, GLSL, three.quarks and Web Audio. Character and environment work used Blender, Python, C++ and UniRig.
+Gameplay was developed with GPT-6.3 Astra in Codex. Some visual assets were created with Claude Opus 5.6. The game runs on Three.js, WebGL 2, GLSL and Web Audio. Character and environment work used Blender, Python, C++ and UniRig.
 
 OpenAI Sound generated the original score, including *Lampu Kamar*, *Dua Garpu*, *Lembur* and *Sampai Juga*, as well as effects, announcements and character performances. Earlier recordings also used GPT-Realtime. The game plays prerecorded audio.
 

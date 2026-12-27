@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // A world-space Gaussian layer over the platforms. Every primitive has a
 // centre, one long axis in metres, a radius and premultiplied radiance; its
-// covariance is projected exactly, so nothing is a flat picture. It carries
+// covariance is projected in camera space. It carries
 // what surfaces cannot: the bloom of damp air round a tube, haze under the
 // lamps, leaves behind the fences, insects, dust and water still dripping.
 const vertexShader=`
@@ -12,6 +12,7 @@ attribute float zone;
 uniform float travel,uTime,sections;
 varying vec2 ellipse;
 varying vec4 colour;
+varying float outside;
 void main(){
   // Three consecutive 20 m cells. The outer one fades before recycling.
   float cell=20.*(floor((cameraPosition.z+travel)/20.)+float(gl_InstanceID%3));
@@ -27,18 +28,30 @@ void main(){
   } else if(motion.x>1.5){      // an insect that cannot leave the lamp
     local+=motion.w*vec3(sin(t*2.7)+.5*sin(t*6.1+1.),.6*sin(t*3.9+2.),1.3*cos(t*2.1)+.5*sin(t*7.3));
     axis=motion.w*.10*vec3(cos(t*2.7),.6*cos(t*3.9),sin(t*2.1));
-    show=.55+.45*sin(t*31.);
+    show=.55;
   } else if(motion.x>.5){       // drifting dust, and leaves in a light wind
     local+=motion.w*vec3(sin(t),.5*sin(t*.73+1.3),cos(t*.61));
   }
   vec3 world=local+vec3(0.,0.,cell-travel);
   vec3 v=(viewMatrix*vec4(world,1.)).xyz;
   float dz=abs(cameraPosition.z-world.z);
-  if(cell<-90.||cell>90.||v.z>=-.09||dz>=19.98||show<.01||(zone>=0.&&abs(zone-k)>.5)){
+  // The perspective derivative below grows as 1/depth². As an offscreen
+  // tube passes the eye, its projected tail used to span the entire train.
+  // Fade the centre through a guard band before evaluating that derivative.
+  vec2 focal=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+  float depth=-v.z;
+  vec2 edge=abs(v.xy)*focal;
+  float offscreen=max(edge.x,edge.y);
+  if(cell<-90.||cell>90.||depth<=.09||offscreen>=1.4*depth||dz>=19.98||show<.01||(zone>=0.&&abs(zone-k)>.5)){
     gl_Position=vec4(3.,3.,3.,1.);
     return;
   }
+  show*=1.-smoothstep(1.04,1.4,offscreen/depth);
   vec3 a=mat3(viewMatrix)*axis;
+  // A linearised ellipse is only valid while its depth extent is small
+  // relative to its distance. Let nearby lamps fade into their actual mesh.
+  float spread=length(vec2(shape.w,a.z));
+  show*=smoothstep(1.4*spread,2.9*spread,depth);
   vec3 dx=vec3(1.,0.,-v.x/v.z)*projectionMatrix[0][0]/(-v.z);
   vec3 dy=vec3(0.,1.,-v.y/v.z)*projectionMatrix[1][1]/(-v.z);
   vec2 s=vec2(dot(dx,a),dot(dy,a));
@@ -48,7 +61,12 @@ void main(){
   float l11=sqrt(max(1.e-12,r2*dot(dy,dy)+s.y*s.y-l10*l10));
   ellipse=position.xy*2.9;
   gl_Position=projectionMatrix*vec4(v,1.);
-  gl_Position.xy+=vec2(l00*ellipse.x,l10*ellipse.x+l11*ellipse.y)*gl_Position.w;
+  vec2 offset=vec2(l00*ellipse.x,l10*ellipse.x+l11*ellipse.y)*gl_Position.w;
+  gl_Position.xy+=offset;
+  // At the projected depth, clip the entire footprint to its platform
+  // side. Even very wide mist cannot be painted over a passenger or wall.
+  float x=world.x+dot(viewMatrix[0].xy,offset/focal);
+  outside=sign(world.x)*x-1.50;
   // Large soft bodies fade as the eye passes through them.
   float body=smoothstep(.12,.65+1.6*shape.w,-v.z);
   colour=radiance*show*(1.-smoothstep(13.,19.98,dz))*body;
@@ -56,10 +74,11 @@ void main(){
 const fragmentShader=`
 varying vec2 ellipse;
 varying vec4 colour;
+varying float outside;
 void main(){
   float d=dot(ellipse,ellipse);
   if(d>8.41)discard;
-  gl_FragColor=colour*((exp(-.5*d)-.01492)*1.01515);
+  gl_FragColor=colour*((exp(-.5*d)-.01492)*1.01515*smoothstep(0.,.12,outside));
 }`
 const TINT={tube:[.90,.97,1.],tubeg:[.70,1.,.80],tubew:[1.,.86,.62],dome:[1.,.93,.80]}
 

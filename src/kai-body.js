@@ -33,14 +33,15 @@ function appearance(n){
   tex('hooded/denim-n.webp',{data:true}).then(t=>{uniforms.denimN.value=t}).catch(()=>{})
   const material=()=>new ShaderMaterial({
     side:DoubleSide,
-    uniforms:{...uniforms,flex:{value:0}},
+    uniforms:{...uniforms,flex:{value:0},nearKnee:{value:vec()},nearHip:{value:vec()}},
     vertexShader:`
       attribute vec4 mark;
       attribute vec3 dye;
       uniform float flex;
+      uniform vec3 nearKnee,nearHip;
       varying vec3 N,P,ink;
       varying vec4 panel;
-      varying float crook;
+      varying float crook,contact;
       void main(){
         vec3 q=position,m=normal;
         crook=0.;
@@ -56,6 +57,19 @@ function appearance(n){
         }
         N=mat3(modelMatrix)*m;
         P=(modelMatrix*vec4(q,1.)).xyz;
+        contact=1.;
+        if(mark.z==0. && mark.y>.28){
+          // The other thigh intercepts part of the soft overhead light.
+          // The contact travels with the knee as the legs pass each other.
+          vec3 axis=nearHip-nearKnee;
+          float t=clamp(dot(P-nearKnee,axis)/max(.001,dot(axis,axis)),0.,1.);
+          vec3 toLeg=nearKnee+t*axis-P;
+          float d=max(.001,length(toLeg));
+          float gap=d-mix(.064,.10,t);
+          // The mirrored leg winds its rings in the opposite direction.
+          float inward=max(0.,mark.w*dot(toLeg,N)/d);
+          contact-=.46*inward*(1.-smoothstep(.004,.15,gap))*smoothstep(.28,.43,mark.y);
+        }
         // The sign selects a shoe. Preserve the local height above each sole
         // so the stain stays attached through heel strike and toe-off.
         panel=vec4(mark.xyz,mark.w*(mark.z<.5 ? 1. : .01+position.y));
@@ -70,7 +84,7 @@ function appearance(n){
       uniform vec4 stains;
       varying vec3 N,P,ink;
       varying vec4 panel;
-      varying float crook;
+      varying float crook,contact;
       // Tilt a normal by the slope of a pattern laid over the surface.
       vec3 relief(vec3 n,vec2 st,vec2 slope){
         vec3 a=dFdx(P),b=dFdy(P);
@@ -81,8 +95,10 @@ function appearance(n){
       }
       float ggx(vec3 n,vec3 v,vec3 l,float r){
         vec3 h=normalize(l+v);
-        float a=r*r,nh=max(0.,dot(n,h)),d=nh*nh*(a*a-1.)+1.;
-        return a*a/(3.1416*d*d)*max(0.,dot(n,l))*(.04+.96*pow(clamp(1.-dot(v,h),0.,1.),5.))*.25/max(.12,dot(n,v));
+        float a=r*r,nh=clamp(dot(n,h),0.,1.),d=nh*nh*(a*a-1.)+1.;
+        float nl=max(0.,dot(n,l)),nv=max(.08,dot(n,v));
+        float mask=mix(nv,1.,.5*a)*mix(nl,1.,.5*a);
+        return a*a/(3.1416*d*d)*(.04+.96*pow(clamp(1.-dot(v,h),0.,1.),5.))*.25*nl/mask;
       }
       void main(){
         vec3 n=normalize(N);
@@ -102,7 +118,11 @@ function appearance(n){
           float line=1.-smoothstep(.0003,.0012+fwidth(q.y),seam);
           color*=.96+.26*a+.18*b+.19*c;
           color+=vec3(.017)*line*(.6+.4*cos(q.x*1940.));
-          n=relief(n,q,vec2(.07*b,.11*a));
+          // Ribbed cotton stretches in the direction of the waist.
+          float rib=q.x*2910.+a*1.6;
+          float threads=1.-smoothstep(.86,2.7,fwidth(rib));
+          color*=1.+.115*threads*sin(rib);
+          n=relief(n,q,vec2(.07*b+.16*threads*cos(rib),.11*a));
           rough=.95;
         }else if(panel.z<.5){
           // Two panels meet at the inner and outer seams. Along the leg the
@@ -136,8 +156,13 @@ function appearance(n){
           color*=1.+.34*hem*(.6+.4*sin(q.x*260.));
           color*=.72+.28*smoothstep(.0,.05,q.y);
           color*=1.-.22*smoothstep(.71,.94,q.y);
-          rough=.88-.10*hem;
-          hide=.72+.28*smoothstep(.0,.12,q.y);
+          // Creases polish and bleach the high points around the kneecap.
+          float knee=1.-smoothstep(.01,.117,abs(q.y-.515+.012*b));
+          float worn=knee*smoothstep(.35,.94,sin(q.x*6.283185))*(.67+.33*slub);
+          color+=vec3(.023,.022,.019)*worn;
+          color*=contact;
+          rough=.875-.08*hem-.055*slub;
+          hide=(.72+.28*smoothstep(.0,.12,q.y))*mix(.84,1.,contact);
         } else {
           float toe=smoothstep(.11,.211,q.y);
           float rubber=step(3.5,panel.z);
@@ -163,8 +188,8 @@ function appearance(n){
           color*=1.-.32*crook*(1.-rubber)*smoothstep(-.2,.9,-creases);
           // Scuffs through to paler rubber along the toe bumper.
           color=mix(color,color*.55+.10,rubber*toe*smoothstep(.62,.75,texture2D(grain,q*vec2(1.4,6.)).r)*.5);
-          rough=mix(mix(.86,.93,suede),.48+.25*grime,rubber);
-          hide=mix(1.,.62,smoothstep(.030,.006,abs(panel.w)-.01)*(1.-step(3.5,panel.z)));
+          rough=mix(mix(.86,.93,suede),.67+.20*grime,rubber);
+          hide=mix(.57,1.,smoothstep(.006,.030,abs(panel.w)-.01));
         }
         // The suede absorbs water, the rubber shines, and fine droplets
         // sit above the waterline. Work entirely in rest coordinates.
@@ -217,8 +242,12 @@ function appearance(n){
         // Two tubes run overhead, the floor returns a little of their light.
         vec3 l1=normalize(vec3(-.42,1.,-.14)),l2=normalize(vec3(.38,1.,.22));
         float lit=.62*max(0.,dot(n,l1))+.42*max(0.,dot(n,l2)),above=.5+.5*n.y;
-        float edge=pow(clamp(1.-dot(n,v),0.,1.),4.)*step(.6,rough);
+        float edge=pow(clamp(1.-dot(n,v),0.,1.),3.)*smoothstep(.54,.85,rough);
+        // A tube subtends a finite angle even on a soaked shoe. Limit
+        // the peak so a tiny fleck of water cannot turn solid white.
         float shine=ggx(n,v,l1,rough)+.7*ggx(n,v,l2,rough);
+        shine=shine/(1.+3.*shine)*hide;
+        color+=(color*.12+vec3(.006,.007,.009))*edge;
         vec3 base;
         if(inside>.5){
           vec3 at=(suite*vec4(P,1.)).xyz;
@@ -228,10 +257,10 @@ function appearance(n){
           // The ceiling lights grow stronger with height; close to the floor
           // the light is mostly what the carpet lets through.
           E*=1.+.22*clamp(at.y,0.,1.2);
-          base=color*E*(.34*above+.13+.92*lit)*hide*(1.+.5*edge)+E*shine*2.6;
+          base=color*E*(.34*above+.17+1.02*lit)*hide*(1.+.28*edge)+E*shine*2.1;
           base+=glint*(.36+.64*lit)*E*1.6;
         } else {
-          base=color*(.20+.17*above+.80*lit)*hide*vec3(.89,.94,1.)*(1.+.5*edge)+shine*.62;
+          base=color*(.20+.17*above+.80*lit)*hide*vec3(.89,.94,1.)*(1.+.28*edge)+shine*.62;
           base*=mix(vec3(.23,.09,.063),vec3(.71,.88,.92),smoothstep(0.,.66,light));
           base*=.14+.76*light;
           base+=glint*(.36+.64*lit)*(.11+.56*light);
@@ -291,8 +320,8 @@ function trousers(side) {
   const profile=[
     [.045,.049],[.006,.053],[0,.057],[.004,.0585],[.026,.059],[.030,.0582],[.036,.0586],
     [.06,.059],[.10,.060],[.16,.0615],[.24,.062],[.34,.065],[.424,.065],[.5,.066],
-    [.576,.0685],[.65,.072],[.73,.078],[.82,.084],[.91,.09],[1,.096],[1.08,.103],
-    [1.155,.102]
+    [.576,.0685],[.65,.072],[.73,.078],[.82,.084],[.91,.09],[1,.096],[1.08,.087],
+    [1.155,.065]
   ]
   // Enough rings for the cloth to break over the shoe and behind the knee.
   for(let i=profile.length-1;i>6;i--){
@@ -332,6 +361,9 @@ function trousers(side) {
       if(u>1){
         const rise=(u-1)*.9
         centre.copy(hip).addScaledVector(up,rise).addScaledVector(tangent,.03)
+        // Carry the waistband inside the shirt as the hips counter-rotate.
+        // Without the taper both top corners poke through when looking down.
+        centre.addScaledVector(lateral,-side*.014*smoothstep(u,1.,1.12))
         tangent.lerp(up,smoothstep(u,1,1.18)).normalize()
       }
       f.crossVectors(tangent,lateral).normalize()
@@ -538,7 +570,7 @@ function rig(n,cam){
     trainer.name=side===1?'Kai right shoe':'Kai left shoe'
     jeans.frustumCulled=false
     group.add(jeans,trainer,shade)
-    return {trainer,shade,bend:cloth.bend}
+    return {trainer,shade,bend:cloth.bend,denim:jeans.material.uniforms}
   })
   const shirt=shirtHem(skin.material())
   group.add(cast,shirt)
@@ -633,6 +665,8 @@ export function kaiBody(cam,n,dt){
     pole.addScaledVector(axis,-pole.dot(axis)).normalize()
     const flex=sqrt(Math.max(.00052,shin*shin-along*along))
     const knee=ankle.clone().addScaledVector(axis,along).addScaledVector(pole,flex)
+    legs[1-i].denim.nearHip.value.copy(pelvis)
+    legs[1-i].denim.nearKnee.value.copy(knee)
     legs[i].bend(pelvis,knee,ankle,bodyYaw,flex/.25)
   }
 }

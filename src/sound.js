@@ -63,7 +63,11 @@ export class Sound {
     if (this.c) return this.resume()
     const C = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!C && !ctx) return
-    const c = this.c = ctx || new C({ latencyHint: 'interactive' })
+    // Some browsers reject construction before a user gesture or while
+    // another tab holds the audio device. A later tap can try again.
+    try { this.c = ctx || new C({ latencyHint: 'interactive' }) }
+    catch { return }
+    const c = this.c
     this.offline = !!ctx
     this.resume()
     const t = c.currentTime, G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g }, F = (ty, f, q, to) => { const b = c.createBiquadFilter(); b.type = ty; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b };

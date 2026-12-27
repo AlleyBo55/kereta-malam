@@ -4,7 +4,7 @@ import {
   LinearMipmapLinearFilter, MathUtils, Mesh, RedFormat, ShaderMaterial
 } from 'three'
 import { WARDROBE, WEAR_NORMAL, WEAR_COLOR } from './wardrobe.js'
-import { bytes, tex } from './load.js'
+import { sceneFiles } from './load.js'
 import { loadHooded, hoodedActor } from './hooded.js'
 import { performanceUniforms, visitorRig } from './visitor-motion.js'
 
@@ -504,12 +504,15 @@ const fragmentShader=`
   }`
 
 let visitor,guide,assets
-export async function preparePresence(small) {
+export async function preparePresence(small,signal) {
   if(assets || !globalThis.document?.createElement) return
   if(new URLSearchParams(globalThis.location?.search).get('cast')!=='creator'){
-    assets=await loadHooded(small)
+    const loaded=await loadHooded(small,signal)
+    signal?.throwIfAborted()
+    assets=loaded
     return
   }
+  const {bytes,tex}=sceneFiles(signal)
   const [skinMap,bodyMap,skinDetail,brows,lashes,fabric,wardrobe,pack]=await Promise.all([
     tex('visitor-skin.webp',{aniso:8}),
     tex('visitor-body.webp',{aniso:8,data:true}),
@@ -520,6 +523,7 @@ export async function preparePresence(small) {
     tex('visitor-cloth.webp',{data:true,aniso:8}),
     bytes('visitor.bin').then(unpack)
   ])
+  signal?.throwIfAborted()
   assets={skinMap,skinDetail,bodyMap,brows,lashes,fabric,wardrobe,...pack}
 }
 
@@ -542,12 +546,12 @@ function build(n,kind){
 }
 
 // Prepare the materials and geometry before the initial offscreen draw.
-export function warmPresence(n) {
+export function warmPresence(n,group=n.scene) {
   if(!assets||!n.scene)return
   visitor??=build(n,0)
   guide??=build(n,1)
   hidePresence()
-  n.scene.add(visitor,guide)
+  group.add(visitor,guide)
 }
 
 export function posePresence(n,a) {

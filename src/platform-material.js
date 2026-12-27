@@ -53,12 +53,11 @@ export const airGLSL=`
     lean=texture(air,s+vec3(0.,0.,.5)).rgb*2.-1.;
   }
   float hash(vec2 q){return fract(sin(dot(q,vec2(41.3,289.1)))*43758.5);}
-  // One bay further along has a tube that will not settle. Nothing else repeats
-  // exactly either: supply voltage sags a little towards the far end.
+  // Each bay has a different output. Keep the supply stable even while
+  // a platform lamp is in view for several seconds during departure.
   float mains(float z){
-    float t=uTime,beat=step(.80,fract(sin(floor(t*13.)*12.989)*43758.5))*step(.35,fract(t*.071));
     float far=z+31.;
-    return (.94+.06*sin(z*.137)+.035*sin(z*.61+1.))*(1.-.55*beat*exp(-far*far*.022));
+    return (.94+.06*sin(z*.137)+.035*sin(z*.61+1.))*(1.-.12*exp(-far*far*.022));
   }
   float clear(float d){d=max(0.,d-5.);return exp(-d*(.0125+.00042*d));}`
 
@@ -184,13 +183,18 @@ const fragmentShader=`
       base*=1.-.55*past.r-.35*broad.r;
       slope=(q.rg-.5)*.8;
       float low=abs(p.x+2.)-3.62;
-      float bias=.17*exp(-pow((low-2.95)/.95,2.))-.08*smoothstep(1.1,.2,low);
+      float channel=(low-2.95)/.95;
+      float bias=.17*exp(-channel*channel)-.08*(1.-smoothstep(.2,1.1,low));
       float m=past.b*.55+broad.b*.55+bias;
       float damp=smoothstep(.42,.60,m);
       puddle=smoothstep(.585,.635,m+.05*(q.b-.5));
       base*=1.-.52*damp;
       rough=mix(clamp(rough+.6*(q.b-.5),.2,1.),.34,damp);
-      rough=mix(rough,.045,puddle);
+      // Damp concrete darkens at the wet perimeter. Smooth pools
+      // preserve the spectral colour of each lamp above the platform.
+      float rim=4.*puddle*(1.-puddle);
+      base*=1.-.22*rim;
+      rough=mix(rough,.042+.022*past.g,puddle);
       vec2 rip=tile(17.,u+uTime*.006,a,b,.7).rg-.5;
       slope=mix(slope,rip*.035,puddle);
     } else if(pat==2){               // asphalt
@@ -213,7 +217,9 @@ const fragmentShader=`
       base*=1.-.62*max(line(abs(g.x)-.5,.006,w/.3),line(abs(g.y)-.5,.006,w/.3))*(1.-smoothstep(.01,.08,w));
       float worn=smoothstep(.40,.95,past.r+.45*broad.r-.25*top*fine);
       base=mix(base,vec3(.155,.145,.12)*(1.+.3*top),worn*.72);
-      rough=clamp(rough+.5*(q.b-.5),.3,1.);
+      // Polished tops and dirt in the recessed rings of tactile tiles.
+      base*=1.-.23*ring*fine;
+      rough=clamp(rough+.5*(q.b-.5)-.20*top*fine,.23,1.);
     } else if(pat==4){               // paint on steel, or painted lines
       vec3 q=tile(7.,u,a,b,1.);
       float amount=ground&&up<.05?.35:1.;
@@ -287,7 +293,8 @@ const fragmentShader=`
       base*=1.-.45*past.r*old;
       base=mix(base,vec3(.17,.074,.030)*r,leak*old*.85);
       if(station>3.5){
-        float valley=exp(-pow((abs(p.x+2.)-3.62-3.)/.62,2.));
+        float channel=(abs(p.x+2.)-6.62)/.62;
+        float valley=exp(-channel*channel);
         base=mix(base,vec3(.030,.031,.022)*r,clamp(valley*(.45+past.r+.5*past.g),0.,1.)*.92);
       }
       slope=(q.rg-.5)*.4*leak;
@@ -304,6 +311,12 @@ const fragmentShader=`
       base*=mix(vec3(1.),ratio(6.,u,a,b,1.),.5)*(1.-.28*past.r);
     }
 
+    // Wick dampness up porous footings, keeping enamel signs clean.
+    if(!ground && (pat==1 || pat==18)){
+      float tide=1.-smoothstep(.018,.205,up+.13*(past.b-.45)+.05*(broad.r-.5));
+      base*=mix(vec3(1.),vec3(.59,.64,.57),tide);
+      rough=mix(rough,.43,tide*.73);
+    }
     #ifdef FLIP
       // Seen in the floor: a matte polish loses the upper parts first.
       vec3 c=base*E*(1.-.6*metal)+base*metal*.6*around(vec3(0.,.3,-1.),6.);
@@ -323,7 +336,7 @@ const fragmentShader=`
     float sharp=0.;
     #ifdef FLOORS
       float fr=.04+.96*pow(1.-nv,5.);
-      sharp=clamp(mix(uWet.x*smoothstep(.62,.20,rough),uWet.y,puddle)*fr*mix(6.,1.35,puddle),0.,.86)*(1.-smoothstep(22.,60.,D));
+      sharp=clamp(mix(uWet.x*(1.-smoothstep(.20,.62,rough)),uWet.y,puddle)*fr*mix(6.,1.35,puddle),0.,.86)*(1.-smoothstep(22.,60.,D));
       spec+=around(R,clamp(8.+1.6*log2(max(rough,.03)),0.,8.))*open*(F0*ab.x+ab.y)*(1.-min(1.,sharp*2.));
     #else
       spec+=around(R,clamp(8.+1.6*log2(max(rough,.03)),0.,8.))*open*(F0*ab.x+ab.y);
@@ -341,7 +354,7 @@ const fragmentShader=`
         l.z+=dl;
         vec3 q=dot(l,R)*R-l;
         l+=q*clamp(.05/max(1e-4,length(q)),0.,1.);
-        float d=length(l);l/=d;
+        float d=max(.005,length(l));l/=d;
         float nl=dot(nb,l);
         if(nl<=0.||dot(Ng*sign(dot(Ng,V)),l)<=0.)continue;
         vec3 h=normalize(l+V);
@@ -350,7 +363,7 @@ const fragmentShader=`
         float Dg=al*al/(3.1416*q2*q2)*(al/wide);
         float Gm=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.);
         vec3 F=F0+(1.-F0)*pow(1.-vh,5.);
-        spec+=F*min(Dg*Gm*nl,26.)*lampTone[i]*power*smoothstep(90.,30.,d2)/(d*d+.02);
+        spec+=F*min(Dg*Gm*nl,26.)*lampTone[i]*power*(1.-smoothstep(30.,90.,d2))/(d*d+.02);
       }
     }
     vec3 c=(base*(1.-metal)*E+spec*mix(1.,.72,rough))*uB;

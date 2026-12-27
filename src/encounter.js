@@ -64,12 +64,6 @@ export function encounter(n) {
       n.doorTap=age
       n.snd.play('palm',{pan:-.84,g:.35,rate:.72,rev:.22,must:true})
     }
-    if(n.doorTap) {
-      const u=age-n.doorTap
-      const dim=smoothstep(u,0,.33)*(1-smoothstep(u,.34,.93))
-      n.lit[0]*=1-dim*(n.calm?.19:.52)
-      n.ctx.dim.value=n.lit[0]
-    }
     if(me.z*entry < -5.32) return
     n.cutAt=age
     n.cut=eyelids(true)
@@ -80,7 +74,7 @@ export function encounter(n) {
   }
   const t=age-n.cutAt
   const end=n.calm?.98:.52
-  const dark=smoothstep(t,0,n.calm?.4:.084)*(1-smoothstep(t,end,n.calm?1.55:.59))
+  const dark=smoothstep(t,0,.4)*(1-smoothstep(t,end,end+.57))
   n.cut?.draw(dark)
   if(t>=end && !n.revealed) {
     if(!n.shock) {

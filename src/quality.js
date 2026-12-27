@@ -59,11 +59,19 @@ export function sampleCadence(q,now) {
   }
 }
 
+// Allow for timer rounding on 100 Hz panels. Even a 120 Hz interval
+// rounded to 9 ms should wait for the next callback.
+// 120/144 Hz run on every second refresh, 240 Hz on every third. Count
+// from the last rendered frame so a missed refresh still draws immediately.
+export function shouldRender(elapsed, monitor=false) {
+  return elapsed >= (monitor ? 30 : 9.1)
+}
+
 // A missed vsync or an isolated load spike must not reallocate targets.
 // Require a sustained miss window, allow recovery only on a long clear run,
 // and defer changes across blinks, camera cuts, dialogue and puzzle panels.
 export function tune(q,ms,hold=false) {
-  if(hold||!Number.isFinite(ms)||ms<=0||ms>350) {
+  if(hold||!Number.isFinite(ms)||ms<=0) {
     q.sum=q.samples=q.slow=0
     return false
   }
@@ -72,6 +80,9 @@ export function tune(q,ms,hold=false) {
     q.cap30=false
     q.stress=q.stable=q.sum=q.samples=q.slow=0
   }
+  // Cap the weight of long gaps, including a browser resume. Ignoring them
+  // entirely would prevent recovery if every frame takes over 350 ms.
+  ms=Math.min(ms, 350)
   if(q.cooldown>0) {q.cooldown-=ms*.001; return false}
   const scale=q.cap30?2:1
   q.samples++

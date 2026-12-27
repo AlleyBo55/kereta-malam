@@ -22,8 +22,27 @@ export class Night {
     return this.p ||= (async () => {
       await Promise.all([this.set(1), this.plat.load(0)]);
       const m = this.tm = new THREE.ShaderMaterial({ side: 2, uniforms: { uX: { value: 0 }, uPl: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: `varying vec3 p; uniform float uX, uPl; float h(vec2 q){ return fract(sin(dot(q,vec2(41.3,289.1)))*43758.5); } float ns(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-        void main(){ float z=p.z-uX, d=mod(z,30.)-15.; float l=exp(-d*d*.05)*exp(-pow(p.y-2.3,2.)*.35); float c=.5+.5*ns(vec2(z*.03,p.y*2.6)); c*=.7+.3*ns(vec2(z*.012,p.y*9.)); vec3 k=vec3(1.,.55,.22)*(l*.13*c)+vec3(.0022,.0024,.0026)*c; k+=vec3(3.2,2.0,.95)*smoothstep(1.3,.2,abs(d))*smoothstep(.07,.03,abs(p.y-2.55)); if(uPl>.01){ vec3 d=normalize(p-cameraPosition); float a=d.z/abs(d.x), w=h(vec2(floor(a*26.),floor(d.y/abs(d.x)*30.))); vec3 q=vec3(.0062,.0040,.0024)*(1.-smoothstep(-.05,.55,d.y))+vec3(.0016,.0017,.0022); if(w>.988&&d.y>-.02&&d.y<.16) q+=mix(vec3(.30,.16,.05),vec3(.16,.18,.20),fract(w*917.))*.35; k=mix(k,q,uPl); } gl_FragColor=vec4(k,1.); #include <tonemapping_fragment>
-        }`.replace('#include <tonemapping_fragment>\n', '\n') }); this.wall = new THREE.Group(); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(260, 9).rotateY(Math.PI / 2).translate(s * 3.1, 1.6, 0), m); w.frustumCulled = false; this.wall.add(w) } this.wall.visible = false; this.scene.add(this.wall);
+        void main(){
+          // Soft variations in the embankment pass outside the glass.
+          // A repeated bright stripe here used to fire every 1.2 s at speed.
+          float z=p.z-uX;
+          float ground=.5+.5*ns(vec2(z*.03,p.y*2.6));
+          ground*=.7+.3*ns(vec2(z*.012,p.y*9.));
+          float horizon=1.-smoothstep(.1,3.5,abs(p.y-1.6));
+          vec3 k=mix(vec3(.0022,.0024,.0026),vec3(.014,.011,.008),horizon)*ground;
+          if(uPl>.01){
+            vec3 d=normalize(p-cameraPosition);
+            vec2 cell=d.zy/max(.01,abs(d.x))*vec2(26.,30.);
+            float w=h(floor(cell));
+            vec3 q=vec3(.0062,.0040,.0024)*(1.-smoothstep(-.05,.55,d.y))+vec3(.0016,.0017,.0022);
+            vec2 edge=abs(fract(cell)-.5);
+            float windowLight=(1.-smoothstep(.12,.48,max(edge.x,edge.y)))*
+              smoothstep(-.02,.01,d.y)*(1.-smoothstep(.13,.16,d.y));
+            if(w>.988) q+=mix(vec3(.30,.16,.05),vec3(.16,.18,.20),fract(w*917.))*.08*windowLight;
+            k=mix(k,q,uPl);
+          }
+          gl_FragColor=vec4(k,1.);
+        }` }); this.wall = new THREE.Group(); for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(260, 9).rotateY(Math.PI / 2).translate(s * 3.1, 1.6, 0), m); w.frustumCulled = false; this.wall.add(w) } this.wall.visible = false; this.scene.add(this.wall);
       this.feed = new THREE.WebGLRenderTarget(512, 138, { type: THREE.HalfFloatType }); this.eye = new THREE.PerspectiveCamera(44, 512 / 138, .1, 60); this.eye.position.set(.2, 2.08, 9.3); this.eye.rotation.set(-.24, .03, 0)
     })().catch(e => (console.warn('night', e), this.p = null, Promise.reject(e)))
   }

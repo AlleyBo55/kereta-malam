@@ -61,9 +61,12 @@ const fragmentShader=`
       float t=(2.1-wp.y)/max(.01,R.y);
       vec3 hit=wp+R*t;
       float strip=1.-smoothstep(.02,.11,abs(abs(hit.x)-.60));
-      float flash=strip*step(.01,R.y)*(1.-.72*calm);
+      float tubeGap=abs(fract((hit.z-.03)/1.38)-.5);
+      float flash=strip*smoothstep(.01,.09,R.y)*(1.-.72*calm)*(1.-smoothstep(.36,.47,tubeGap));
       float glint=.29*grazing+.89*flash;
-      c*=.59+.24*dirt+.14*seed;
+      float thickness=1.-smoothstep(.44,2.36,min(px.x,min(px.y,px.z)));
+      c*=.52+.24*dirt+.19*seed;
+      c+=vec3(.021,.108,.089)*thickness*(1.-edgeLight);
       c+=vec3(.52,.72,.77)*(glint+(.53+seed*.77)*edgeLight);
       opacity=min(.95,.26+.13*seed+.44*edgeLight+.56*glint);
     } else if(type>1.5 && type<2.5){

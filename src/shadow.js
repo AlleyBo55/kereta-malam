@@ -1,4 +1,4 @@
-import { preparePresence, hidePresence } from './shadow-presence.js'
+import { hidePresence } from './shadow-presence.js'
 import { walker, WALK, WALK_F } from './walking-shadow.js'
 import * as THREE from 'three'; import { mesh, tex, url } from './load.js';
 /** Shadows of real people. The outlines were taken from the passengers' own bodies (sil.webp: 10 x 2 cells, distance to the edge, .5 = edge).
@@ -190,9 +190,9 @@ export function witness(d,x,z,mode,t,me){
   u.breath.value=.0029*Math.sin(t*1.42+.58*Math.sin(phase));
   g.updateMatrixWorld(true);
 }
-// Prepare the passenger shadows and both fitted visitor poses at boarding.
-export async function passengerShadows(small) {
-  const [t]=await Promise.all([tex('sil.webp',{data:1}),preparePresence(small)])
+// The passengers board first. Their visitor arrives two cars later.
+export async function passengerShadows() {
+  const t=await tex('sil.webp',{data:1})
   t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; t.format=THREE.RedFormat
   t.needsUpdate=true; SIL.uSil.value=t
 }

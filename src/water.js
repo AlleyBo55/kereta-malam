@@ -35,7 +35,7 @@ export const WET = `if(uWl.x>.004 && abs(vKrlW.z-uWash.x)<uWash.y+.14 && (uWash.
   else { vec2 k=vec2(w.z*.8+w.x*.4,w.y*.16); vec4 n0=textureLod(uNk,k*.55,3.); float n=textureLod(uNk,k*vec2(1.7,.5),2.).g, h=.045+.10*n0.r+.16*smoothstep(.62,.80,n)*n0.g, sf=.010+.030*n0.b, wet=smoothstep(h+sf,h-sf,-q)*smoothstep(2.05,1.9,w.y); outgoingLight*=1.-.50*wet; outgoingLight*=mix(vec3(1.),vec3(.90,.84,.70),smoothstep(.0,.035,h+q)*smoothstep(.09,.03,h+q)*wet); outgoingLight*=1.+.42*cs*exp(q*1.7)*min(1.,uWl.x*8.); } }`;
 /** where the surface meets the carriage: heater box, cushion, backrest, wall */
 const EDGE = `float wEdge(float y,float z){ z=abs(z); if(z>9.72) return .5; if(!(z<1.68||(z>3.15&&z<6.5)||z>8.05)) return 1.41; return y<.27?.86-.6*y:y<.415?.70:y<.89?1.23+.17*(y-.415):1.40; }`;
-const SURF = `vec3 P=vKrlW, V=P-cameraPosition; float D=length(V), t=uWl.y; V/=D; vec2 q=P.xz; float pz=P.z-20.1*floor(P.z/20.1+.5), nv=max(-V.y,.001), lit=min(vLit,1.3);
+const SURF = `vec3 P=vKrlW, V=P-cameraPosition; float D=length(V), t=uWl.y; V/=max(.0001,D); vec2 q=P.xz; float pz=P.z-20.1*floor(P.z/20.1+.5), nv=max(-V.y,.001), lit=min(vLit,1.3);
   float edgeDistance=washEdge(q);
   if(edgeDistance<-.14) discard;
   float xe=wEdge(uWl.x,pz), ax=abs(P.x), bed=0.; if(uWl.x>.36&&uWl.x<.89&&ax>.70&&wEdge(.3,pz)<1.){ bed=.402; xe=1.235; } float ed=max(xe-ax,0.);
@@ -72,17 +72,34 @@ const SURF = `vec3 P=vKrlW, V=P-cameraPosition; float D=length(V), t=uWl.y; V/=D
   }
   s+=(b.gr-.5)*boil*.9; s*=mix(.35,1.,smoothstep(0.,.10,ed));
   // what is too small for a pixel still spreads the reflection
-  float fp=D*.0012, sg=.052+.11*uAg*smoothstep(.002,.045,fp/sqrt(nv)); vec3 Nw=normalize(vec3(-s.x,1.,-s.y)); float ndv=max(dot(-V,Nw),.03), F=.030+.92*pow(1.-ndv,5.)/(1.+sg*9.);
+  float fp=D*.0012, sg=.052+.11*uAg*smoothstep(.002,.045,fp/sqrt(nv)); vec3 Nw=normalize(vec3(-s.x,1.,-s.y)); float ndv=clamp(dot(-V,Nw),.03,1.);
+  // Keep the fluorescent reflection intact across the flat reaches. The
+  // disrupted crests scatter it into a broad, less reflective band.
+  float F=.022+.978*pow(1.-ndv,5.)/(1.+sg*(4.+5.*air));
   vec3 r=reflect(V,Nw); r.y=abs(r.y)+.004; r=normalize(r); vec3 p=vec3(clamp(P.x,-1.40,1.40),P.y,clamp(pz,-9.6,9.6)), A=(vec3(1.42,2.25,9.8)-p)/r, B=(vec3(-1.42,0.,-9.8)-p)/r, m=max(A,B); float tb=max(min(min(m.x,m.y),m.z),0.); vec3 hit=p+r*tb;
   vec3 R=min(textureLod(envMap,envMapRotation*normalize(hit-vec3(0.,1.35,3.2)),roughnessToMip(clamp(.05+sg*1.1,0.,.5))).rgb,vec3(1.1)); R=mix(vec3(dot(R,vec3(.33))),R,.6);
   // seats stand in front of the walls, so they are mirrored first
   { float top=uWl.x<.415?.42:.89, ts=(sign(r.x)*xe-P.x)/r.x, y=P.y+r.y*ts; if(xe<1.39&&ts>0.&&ax<xe) R=mix(R,vec3(.075,.062,.045)*(.5+.9*y),smoothstep(.03,-.02,y-top)); }
-  // the tubes themselves, thin and sharp: two rows of lamps 1.2 m long
-  float tt=(2.145-P.y)/r.y; vec2 h=P.xz+r.xz*tt; float wd=.016+tt*sg*.72, lx=abs(abs(h.x)-.57), lz=abs(fract((h.y-.12)/1.38)*1.38-.60); R+=vec3(6.6,6.4,5.9)*(.016/wd)*exp(-lx*lx/(wd*wd))*smoothstep(.60+wd,.60-wd,lz)*step(tt,14.)+vec3(.95,.93,.84)*exp(-lx*lx/(.012+wd*wd))*(.10/(.10+wd))*smoothstep(.72,.55,lz);
+  // Both rows end at the bulkhead. Fade the last few centimetres so a
+  // ripple crossing the end of a lamp cannot switch it on in one frame.
+  float tt=(2.145-P.y)/r.y;
+  vec2 h=vec2(P.x,pz)+r.xz*tt;
+  float wd=.022+tt*sg, lx=abs(abs(h.x)-.57), lz=abs(fract((h.y-.12)/1.38)*1.38-.60);
+  float bank=(1.-smoothstep(9.18,9.66,abs(h.y)))*(1.-smoothstep(11.,14.,tt));
+  vec3 tubes=vec3(3.8,3.9,3.7)*(.016/wd)*exp(-lx*lx/(wd*wd))*(1.-smoothstep(.60-wd,.60+wd,lz));
+  tubes+=vec3(.71,.73,.67)*exp(-lx*lx/(.012+wd*wd))*(.10/(.10+wd))*(1.-smoothstep(.55,.72,lz));
+  R=min(R+tubes*bank,vec3(1.28));
   // light inside the water: silt, darker below the seats, and what bleeds into it, spreading in clouds
   float E=lit*mix(1.,.38,smoothstep(.50,.86,ax)*step(uWl.x,.415)*step(xe,1.)); E*=.86+.30*c.b; vec2 u=q*.23+t*vec2(.006,.011), wp=c.rg-.5; float silt=texture2D(uWv,u*1.3+wp*.5).b, ink=0.; vec3 mud=vec3(.058,.042,.0215)*(.66+.68*silt); mud=mix(mud,vec3(.235,.215,.170),air*.62);
   if(uBl.y>.001){ vec2 v=u*.8+wp*.62; float n1=texture2D(uWv,v+7.3).b, n2=texture2D(uWv,v*2.9+(vec2(n1,silt)-.5)*.55-t*vec2(.004,-.007)).b, f=n1*.62+n2*.38+.10*air, k=.86-.52*uBl.y; ink=smoothstep(k-.12,k+.42,f); ink=ink*ink*(1.1+1.6*smoothstep(.45,.75,n2))+.16*uBl.y*uBl.y; mud*=exp(-ink*vec3(.62,3.6,3.9)); mud+=vec3(.046,.0010,.0008)*min(ink,1.); }
   float ry=sqrt(1.-(1.-nv*nv)*.565), dp=max(P.y-bed,0.), path=min(dp/ry,abs(sign(V.x)*xe-P.x)/max(abs(V.x)*.75,.02)), T=exp(-path*(6.5+4.*ink+9.*air)); 
+  // Shallow water picks up the ochre floor. Under the turbulence the
+  // longer red wavelengths fall away first. Use the existing depth and
+  // tile slopes, so the bands follow the surge all the way to the drain.
+  float deep=smoothstep(.05,.94,path);
+  float scatter=clamp(.45*air+.32*breaker+.18*boil,0.,1.);
+  mud*=mix(vec3(1.08,.99,.91),vec3(.49,.92,1.24),deep*(1.-min(1.,ink)));
+  mud+=vec3(.027,.056,.06)*scatter*(.55+.67*silt);
   vec3 wc=mud*E*(1.-T)*(1.-F)+F*R*lit; float wa=1.-T*(1.-F);
   // froth: a scum line that clings to every edge, rafts that drift, foam where the jets land
   float f1=texture2D(uWv,q*1.9+s*.10+t*vec2(.012,.02)).a, f2=0.; vec4 fv=texture2D(uWv,m1*q*5.3-s*.2+t*vec2(-.02,.015)); f2=fv.a; float g=f1*.55+f2*.45; float raft=smoothstep(.52,.70,c.b*.42+silt*.58), line=smoothstep(.085,.0,ed+(a.b-.5)*.13+(silt-.5)*.09);
@@ -92,11 +109,22 @@ const SURF = `vec3 P=vKrlW, V=P-cameraPosition; float D=length(V), t=uWl.y; V/=D
   // the nearest surviving ceiling light instead of taking the silt colour.
   if(breaker>.001){
     float foam=smoothstep(.45,.93,breaker*.86+.55*g+.29*(b.g-.5));
-    wc=mix(wc,vec3(.76,.78,.72)*E*(.34+.93*g),foam*.86);
+    float crest=clamp(.61+.58*(a.g-.5)+.52*(c.b-.5),.08,1.);
+    float lace=smoothstep(.34,.83,g+breaker*.22);
+    // The breaking wave fills the lower field of view twice. Near the
+    // swimmer, the crest shades its own foam and scatters the tube image.
+    float openWater=smoothstep(.34,1.8,D);
+    vec3 bubbles=mix(vec3(.08,.12,.12),vec3(.49,.57,.55),lace)*(.52+.48*crest);
+    vec3 churn=mix(mud*E,bubbles*E,.18+.82*openWater);
+    wc=mix(wc,churn,foam*.89);
     wa=mix(wa,1.,foam*.86);
   }
   // it climbs the wall a little: a thin dark lip and a glint
-  float lip=smoothstep(.012,.0,ed); wc*=1.-.45*lip; float sh=smoothstep(.0,.007,dp); gl_FragColor=vec4(wc,wa)*sh*smoothstep(-.12,.20,edgeDistance+.10*(a.g-.5));`;
+  float lip=1.-smoothstep(.0,.031,ed);
+  wc*=1.-.53*lip;
+  float meniscus=1.-smoothstep(.001,.012,abs(ed-.019-.012*(a.g-.5)));
+  wc+=lit*vec3(.12,.18,.19)*meniscus*(.25+.75*g)*(1.-fo);
+   float sh=smoothstep(.0,.007,dp); gl_FragColor=vec4(wc,wa)*sh*smoothstep(-.12,.20,edgeDistance+.10*(a.g-.5));`;
 const G = 9.8;
 
 // Flush steel channels on either side of each gangway. The slots stay

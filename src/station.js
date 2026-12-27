@@ -7,7 +7,7 @@ import { platformSplats } from './platform-splats.js'
 import { platformFittings, printMaterial } from './platform-fittings.js'
 
 const ID=['palmerah','kebayoran','pondokranji','jurangmangu','sudimara']
-const CELL=20,CELLS=10,SHOW=6
+const CELL=20,CELLS=10,REACH=72,SHOW=Math.ceil(2*REACH/CELL)
 // Metres from the middle of the ride's stop to the hall, so that the open
 // door faces what each station is known for.
 const OFFSET=[22.28,11.72,11.76,12,12]
@@ -18,7 +18,10 @@ const POLISH=[[.62,.9,3.2],[.50,.8,1.7],[.16,.8,1.4],[.12,.8,1.2],[.10,1.,6.]]
 const HAZE=[[.010,.013,.017],[.012,.014,.017],[.011,.013,.016],[.012,.013,.015],[.016,.014,.012]]
 // Light that a tube or a pendant sends into a highlight.
 const LAMP={tube:3.3,tubeg:2.2,tubew:2.7,dome:1.5}
-const box=new T.Box3(),frustum=new T.Frustum(),view=new T.Matrix4(),place=new T.Matrix4()
+const box=new T.Box3(),frustum=new T.Frustum(),view=new T.Matrix4()
+// Match the exterior pane in Mirror.draw and the cut in Train.update.
+const PANE=1.445,OUTSIDE=1.49
+const yieldTask=()=>new Promise(done=>setTimeout(done,0))
 
 function geometry(bin,q) {
   const v=new Uint8Array(q.n*16),x=new Uint8Array(q.c*4)
@@ -59,18 +62,35 @@ export class Stations {
     Object.assign(this,{scene,R,small,got:{},now:-1,g:new T.Group()})
     this.g.visible=false
     this.time={value:0}
+    this.retryAt=new Float64Array(ID.length)
+    this.failures=new Uint8Array(ID.length)
+    this.near=Array.from({length:CELLS},()=>({z:0,middle:0,section:0}))
     scene.add(this.g)
   }
 
   /** Fetched one stop ahead, so everything is on the graphics chip in time. */
   load(i) {
     if(i<0 || i>=ID.length) return Promise.resolve()
-    return this.got[i]||=this.build(i).catch(e=>{console.warn('station',e);this.got[i]=null})
+    if(this.got[i]) return this.got[i]
+    const pending=this.build(i).then(o=>{
+      if(this.got[i]===pending) this.retryAt[i]=this.failures[i]=0
+      return o
+    }).catch(e=>{
+      if(this.got[i]!==pending) return
+      console.warn('station',ID[i],e)
+      this.got[i]=null
+      this.failures[i]=Math.min(5,this.failures[i]+1)
+      this.retryAt[i]=performance.now()+500*2**(this.failures[i]-1)
+    })
+    return this.got[i]=pending
   }
 
   async build(i) {
     const {small,R}=this,name=ID[i]
-    const J=await (this.J||=fetch(url('pf.json')).then(r=>r.json()).catch(e=>{this.J=null;throw e}))
+    const J=await (this.J||=fetch(url('pf.json')).then(r=>{
+      if(!r.ok) throw Error('pf.json '+r.status)
+      return r.json()
+    }).catch(e=>{this.J=null;throw e}))
     const M=J[name],names=Object.keys(M),aniso=small?4:8,tail=small?'_s.webp':'.webp'
     const [bin,grains,...pictures]=await Promise.all([
       bytes(`pf-${name}.bin`),materialSheet(small),
@@ -78,10 +98,17 @@ export class Stations {
       ...names.map(s=>M[s].env?bigTex(`pf-${name}-${s}-env.webp`,{aniso:1}):null)
     ])
     await D.ready
+    let slice=performance.now()
     for(const t of pictures) if(t) {
       t.colorSpace=T.NoColorSpace
       t.needsUpdate=true
       R.initTexture(t)
+      // Later stations stream during play. Don't upload every light map
+      // and unpack the entire platform in one task on slower devices.
+      if(i && performance.now()-slice>4) {
+        await yieldTask()
+        slice=performance.now()
+      }
     }
     R.initTexture(grains)
     const g=new T.Group(),parts=[],owned=[...pictures.filter(Boolean)],travel={value:0}
@@ -95,12 +122,13 @@ export class Stations {
       uB:{value:EXPOSURE[i]},uWet:{value:new T.Vector3(...POLISH[i])},uHaze:{value:new T.Vector3(...HAZE[i])}
     }
     const count=small?4:10
-    const glow=Object.fromEntries(J.materials.map((m,k)=>[k,m]).filter(([,m])=>m[3]>0))
     const lampColour={tube:0,tubeg:1,tubew:2,dome:4}, first=J.materials.findIndex(m=>m[3]===95)
     const lights=[]
-    names.forEach((s,k)=>{
+    let map
+    for(const [k,s] of names.entries()) {
       const m=M[s],air=airTexture(bin.slice(m.vol[0],m.vol[0]+m.vol[1]),m.size)
       owned.push(air)
+      R.initTexture(air)
       const own={
         ...shared,baked:{value:pictures[k]},range:{value:m.range},air:{value:air},airRange:{value:m.vrange},
         airBox:{value:new T.Vector4(...m.grid)},surround:{value:pictures[names.length+k]||pictures[names.length]}
@@ -120,12 +148,28 @@ export class Stations {
       lights.push(m.lamps)
       const mats={}
       const material=(side,def)=>mats[side+Object.keys(def).join()]||=platformMaterial({...own,...lampSets[side]},def,count)
-      const put=(geo,mat,side,order=0,flip=false,reach=1e3)=>{
+      // Render the opaque train first so the depth buffer rejects platform
+      // fragments behind its walls. Wet reflections still draw before the
+      // transparent floor, and the night sky only fills remaining gaps.
+      const put=(geo,mat,side,order=1,flip=false,reach=1e3)=>{
         const mesh=new T.InstancedMesh(geo,mat,SHOW)
         mesh.frustumCulled=false
         mesh.count=0
         mesh.renderOrder=order
-        mesh.userData={section:k,side,flip,reach}
+        if(!geo.boundingBox) geo.computeBoundingBox()
+        const bounds=geo.boundingBox.clone()
+        // Include the vertex shader's moving escalator and the actual
+        // reflected height below the wet floor, not a guessed side box.
+        if(mat.defines?.STEP) {bounds.max.z+=.4;bounds.max.y+=.24}
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        if(flip) {
+          const oldMin=bounds.min.y
+          bounds.min.y=2*FLOOR-bounds.max.y
+          bounds.max.y=2*FLOOR-oldMin
+          const data=mesh.instanceMatrix.array
+          for(let j=0;j<SHOW;j++) {data[16*j+5]=-1;data[16*j+13]=2*FLOOR}
+        }
+        mesh.userData={section:k,side,flip,reach,bounds}
         if(side!==1 && !flip) mesh.layers.enable(PLATFORM_REFLECTION)
         g.add(mesh);parts.push(mesh)
       }
@@ -134,44 +178,52 @@ export class Stations {
         if(key.startsWith('floor')) {put(geo,material(side,{BAKED:1,FLOORS:1}),side,-5);continue}
         if(key==='glass') {put(geo,material(0,{GLASS:1}),0,1,false,45);continue}
         const def=key==='step'?{STEP:1}:key.startsWith('solid')?{BAKED:1}:{}
-        put(geo,material(side,def),side,0,false,key.startsWith('fine')?(small?42:75):1e3)
-        if(!small && (key!=='step'||i===0)) put(geo,material(side,{...def,FLIP:1}),side,-6,true,i===0||i===4?34:24)
+        put(geo,material(side,def),side,1,false,key.startsWith('fine')?(small?42:75):1e3)
+        if(!small && (key!=='step'||i===0)) put(geo,material(side,{...def,FLIP:1}),side,2,true,i===0||i===4?34:24)
       }
       const signs=platformFittings(i,s)
-      if(!this.prints) this.prints={}
-      const map=this.prints[i]||=signs.map
+      map=signs.map
       const paint=printMaterial({...own,map:{value:map}})
       put(signs.geo,paint,2)
-      if(!small) put(signs.geo,paint,2,-6,true,30)
-    })
+      if(!small) put(signs.geo,paint,2,2,true,30)
+      if(i && performance.now()-slice>4) {
+        await yieldTask()
+        slice=performance.now()
+      }
+    }
     // Two long curtains of night behind the houses. They travel with the stop.
     const sky=new T.BufferGeometry(),far=[18.6,-25.4],edge=CELL*CELLS/2
     sky.setAttribute('position',new T.Float32BufferAttribute(far.flatMap(x=>[x,-3,-edge,x,-3,edge,x,24,edge,x,24,-edge]),3))
     sky.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
     const curtain=new T.Mesh(sky,nightSky(shared))
+    curtain.renderOrder=3
     curtain.frustumCulled=false
     curtain.layers.enable(PLATFORM_REFLECTION)
     g.add(curtain)
     owned.push(sky,curtain.material)
-    const map=this.prints[i]
     R.initTexture(map);owned.push(map)
     const splats=platformSplats(i,names,lights,travel,this.time,small)
     g.add(splats)
     g.visible=false
     this.g.add(g)
-    return {g,parts,owned,travel,splats,curtain,names}
+    return {g,parts,owned,travel,splats,curtain,names,map}
   }
 
   drop(i) {
+    this.retryAt[i]=this.failures[i]=0
+    if(this.now===i) {
+      this.cur=this.currentLoad=null
+      this.g.visible=false
+    }
     const p=this.got[i]
     if(!p) return
     this.got[i]=null
     p.then(o=>{
       if(!o) return
       this.g.remove(o.g)
-      if(this.prints) delete this.prints[i]
       // Direct and mirrored copies share geometry; sections share the prints.
       const gone=new Set(o.owned)
+      if(this.got[i]) gone.delete(o.map)
       for(const m of o.parts) {gone.add(m.geometry);gone.add(m.material);m.dispose()}
       gone.add(o.splats.geometry);gone.add(o.splats.material)
       for(const r of gone) r.dispose()
@@ -184,10 +236,15 @@ export class Stations {
   }
 
   /** L = metres still to go until the middle of the platform is beside you */
-  show(i,L,cam) {
+  show(i,L) {
     L-=OFFSET[i]||0
-    this.time.value=performance.now()/1000%3600
-    const pending=this.got[i]
+    const now=performance.now()
+    this.time.value=now/1000%3600
+    this.distance=L
+    // Retry transient failures while this stop is still needed. Keep a
+    // single in-flight request, even during the final Sudimara approach.
+    let pending=this.got[i]
+    if(!pending && this.retryAt[i] && now>=this.retryAt[i]) pending=this.load(i)
     if(i!==this.now || pending!==this.currentLoad) {
       this.now=i
       this.currentLoad=pending
@@ -200,36 +257,62 @@ export class Stations {
         }
       })
     }
-    const half=CELL*CELLS/2
-    this.g.visible=i>=0 && Math.abs(L)<half+60
-    const o=this.cur
+    this.g.visible=i>=0 && Math.abs(L)<CELL*CELLS/2+60
+  }
+
+  // Called after camera movement, before either the window reflection or
+  // the main pass. The office layer can skip all of this while loading.
+  present(cam=this.cam) {
+    const o=this.cur,L=this.distance
     if(!o || !this.g.visible) return
     o.travel.value=L
     o.curtain.position.z=-L
-    cam||=this.cam
     if(cam) frustum.setFromProjectionMatrix(view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-    const near=[]
+    const outside=cam && cam.position.x>OUTSIDE
+    const near=this.near
+    let used=0
     for(let k=0;k<CELLS;k++) {
-      const cell=k-5,z=-L-cell*CELL,middle=Math.abs(z-CELL/2)
-      if(middle>72) continue
-      const sides=[0,1].map(s=>!cam || (box.min.set(s?-20:-3.4,-3.8,z-CELL),box.max.set(s?-.6:16,9,z),frustum.intersectsBox(box)))
-      near.push({z,middle,sides,section:this.section(o,cell)})
+      const cell=k-CELLS/2,z=Math.fround(-L-cell*CELL),middle=Math.abs(z-CELL/2)
+      if(middle>REACH) continue
+      // Keep the nearest sections first for early depth rejection.
+      let j=used++
+      const n=near[j]
+      while(j && near[j-1].middle>middle) {near[j]=near[j-1];j--}
+      n.z=z
+      n.middle=middle
+      n.section=this.section(o,cell)
+      near[j]=n
     }
-    near.sort((a,b)=>a.middle-b.middle)
-    o.splats.visible=Math.abs(L)<half+20 && near.some(n=>n.sides[0]||n.sides[1])
-    for(const p of o.parts) {
-      const {section,side,flip,reach}=p.userData
-      let c=0
-      for(const n of near) {
-        if(c>=SHOW || n.section!==section || n.middle>reach) continue
-        if(!(side<2?n.sides[side]:n.sides[0]||n.sides[1])) continue
-        place.makeTranslation(0,flip?2*FLOOR:0,n.z)
-        if(flip) place.elements[5]=-1
-        p.setMatrixAt(c++,place)
+    let seen=false
+    for(let i=0;i<o.parts.length;i++) {
+      const p=o.parts[i],{section,side,flip,reach,bounds}=p.userData
+      const data=p.instanceMatrix.array
+      let c=0,changed=false,direct=false
+      for(let j=0;j<used;j++) {
+        const n=near[j]
+        if(n.section!==section || n.middle>reach) continue
+        box.copy(bounds)
+        box.min.z+=n.z
+        box.max.z+=n.z
+        if(!cam || frustum.intersectsBox(box)) direct=true
+        else {
+          if(!outside || side===1 || flip) continue
+          // When Kai looks back at the train, the window sees the station
+          // behind him. Reflect its bounds across the pane into his view.
+          box.min.x=2*PANE-bounds.max.x
+          box.max.x=2*PANE-bounds.min.x
+          if(!frustum.intersectsBox(box)) continue
+        }
+        const at=16*c+14
+        c++
+        if(data[at]!==n.z) {data[at]=n.z; changed=true}
       }
+      if(direct) {seen=true;p.layers.enable(0)}
+      else p.layers.disable(0)
       p.count=c
       p.visible=c>0
-      if(c) p.instanceMatrix.needsUpdate=true
+      if(changed) p.instanceMatrix.needsUpdate=true
     }
+    o.splats.visible=seen && Math.abs(L)<CELL*CELLS/2+20
   }
 }

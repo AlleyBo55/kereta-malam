@@ -1,6 +1,23 @@
 import * as THREE from 'three'; import { MeshoptDecoder as D } from 'three/addons/libs/meshopt_decoder.module.js';
+import { watchSceneResponse } from './scene-stream.js';
 const A = globalThis.__A || '/a/'; export const url = f => A + f;
-export async function bytes(f, on) { const r = await fetch(url(f)); if (!r.ok) throw new Error(f + ' ' + r.status); const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; on && total && on(n / total) } const u = new Uint8Array(n); let o = 0; for (const p of parts) { u.set(p, o); o += p.length } return u }
+export async function bytes(f, on) {
+  const r = await fetch(url(f));
+  if (!r.ok) throw new Error(f + ' ' + r.status);
+  if (!on) return new Uint8Array(await r.arrayBuffer());
+  // Chunked responses may have no size. Signal activity without inventing
+  // a percentage, and only report completion after consuming the full body.
+  const total = +r.headers.get('content-length');
+  let received = 0;
+  const monitored = watchSceneResponse(r, undefined, n => {
+    received += n;
+    if (received < total) on(received / total);
+    else if (received !== total) on(null);
+  });
+  const data = await monitored.arrayBuffer();
+  on(1);
+  return new Uint8Array(data);
+}
 /** decode one packed mesh into plain attributes (positions stay 16-bit; `m` maps them back to metres) */
 export function mesh(bin, m, rawUV) {
   const v = new Uint8Array(m.n * m.size); D.decodeVertexBuffer(v, m.n, m.size, bin.subarray(m.v[0], m.v[0] + m.v[1])); const d = new DataView(v.buffer), n = m.n, g = new THREE.BufferGeometry(), P = new Uint16Array(n * 3), N = new Int8Array(n * 3), U = [], C = m.col && new Uint8Array(n * 3), J = m.skin && new Uint8Array(n * 4), W = m.skin && new Uint8Array(n * 4);
@@ -13,7 +30,42 @@ export function mesh(bin, m, rawUV) {
 export const ready = D.ready; const TL = new THREE.TextureLoader();
 /** big pictures are unpacked by a helper thread, so walking up to someone never stutters */
 export async function bigTex(f, o = {}) { if (!window.createImageBitmap) return tex(f, o); const b = await fetch(url(f)).then(r => r.blob()), i = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null); if (!i) return tex(f, o); const t = new THREE.Texture(i); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso || 4; t.needsUpdate = true; t.addEventListener('dispose', () => i.close()); return t }
-export const tex = (f, o = {}) => new Promise((res, rej) => TL.load(url(f), t => { t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso || 4; if (o.ch) t.channel = o.ch; res(t) }, undefined, () => rej(new Error('texture ' + f))));
+const texture = (src, f, o = {}) => new Promise((res, rej) => TL.load(src, t => { t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.tile) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso || 4; if (o.ch) t.channel = o.ch; res(t) }, undefined, () => rej(new Error('texture ' + f))));
+export const tex = (f, o) => texture(url(f), f, o);
+
+// Scope cancellation to one scene. The title, stations and audio may still
+// be fetching unrelated files. Check again after a read in case a cache or
+// local response finished just as the caller abandoned this attempt.
+export function sceneFiles(signal) {
+  async function file(f) {
+    const r = await fetch(url(f), { signal });
+    if (!r.ok) throw Error(f + ' ' + r.status);
+    return watchSceneResponse(r, signal);
+  }
+  if (!signal) return { bytes, tex, file };
+  return {
+    file,
+    async bytes(f) {
+      const data = await (await file(f)).arrayBuffer();
+      signal.throwIfAborted();
+      return new Uint8Array(data);
+    },
+    async tex(f, o) {
+      // TextureLoader cannot cancel HTTP. Fetch once with the scene signal,
+      // keeping the same decoder, colour space and Y orientation as before.
+      // The standalone build already has its images in memory.
+      if (url(f).startsWith('data:')) return tex(f, o);
+      const blob = await (await file(f)).blob();
+      signal.throwIfAborted();
+      const src = URL.createObjectURL(blob);
+      try {
+        const t = await texture(src, f, o);
+        signal.throwIfAborted();
+        return t;
+      } finally { URL.revokeObjectURL(src) }
+    }
+  };
+}
 
 // Downsample square atlases and baked lighting before upload.
 export async function compact(t, size) {

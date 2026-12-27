@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { downloadScene } from './scene-stream.js'
+import { officeLight } from './office-light.js'
 import { officeKit } from './office-kit.js'
 import { addDesk, chair, setWardrobe } from './office-desks.js'
 import { lounge } from './office-lounge.js'
@@ -228,14 +230,26 @@ function city(root,photo) {
   root.add(obj)
 }
 
+// Give the foreground game a chance to paint between work batches.
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+export async function prepareOffice(scene,R,small,hdr,canBuild) {
+  const staging=new T.Scene()
+  const light=await downloadScene(signal=>officeLight(small,signal))
+  const studio=await createOffice(staging,small,light,hdr,canBuild)
+  await studio.capture(R)
+  scene.add(studio.root)
+  return studio
+}
+
 // light: the traced light from tools/office, and the photograph.
-export async function createOffice(scene,small,light){
+export async function createOffice(scene,small,light,hdr=true,canBuild=()=>true){
   // Build in the original vertex order for the baked lighting, but let
   // the menu paint and handle input between groups of furnishings.
   let sliceStart=performance.now()
   async function yieldBuild() {
-    if(performance.now()-sliceStart<12)return
-    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
+    if(performance.now()-sliceStart<(canBuild()?8:3))return
+    if(!canBuild())await nextFrame()
+    else if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
     else await new Promise(resolve=>setTimeout(resolve,0))
     sliceStart=performance.now()
   }
@@ -337,7 +351,7 @@ export async function createOffice(scene,small,light){
   }
   // What polished things reflect: three views down the aisle, taken once.
   const probes=[7.4,1.4,-4.6].map((z,i)=>{
-    const t=new T.WebGLCubeRenderTarget(small?64:256,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+    const t=new T.WebGLCubeRenderTarget(small?64:192,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
     return [z,t]
   })
   const inverse=new T.Matrix4(), eye=new T.Vector3(), throw_=new T.Vector2()
@@ -347,36 +361,48 @@ export async function createOffice(scene,small,light){
     shared.suite.value.copy(inverse)
     shared.eye.value.copy(cam.getWorldPosition(eye)).applyMatrix4(inverse)
   }
-  function capture(R) {
-    const was=[root.visible,root.rotation.y], rig=new T.CubeCamera(.05,900,probes[0][1])
-    const target=R.getRenderTarget()
-    root.visible=true
-    root.rotation.y=0
-    pose(0,-1.326,-3.69,.75)
-    rig.layers.set(OFFICE_LAYER)
+  async function capture(R) {
+    // One bounce sampled at three positions. Draw individual cube faces on
+    // separate frames. Never leave the live renderer pointing at a probe.
+    const rig=new T.CubeCamera(.05,900,probes[0][1])
+    rig.coordinateSystem=R.coordinateSystem
+    rig.updateCoordinateSystem()
     rig.children.forEach(c=>c.layers.set(OFFICE_LAYER))
-    const kept=scene.background
-    scene.background=null
-    // The second round sees the reflections of the first.
+    root.visible=true
+    pose(0,-1.326,-3.69,.75)
     shared.probed.value=0
-    const next=probes.map(([,t])=>t)
-    for(let round=0;round<(small?1:2);round++) {
-      const into=next.map(t=>round?t.clone():t)
-      probes.forEach(([z],i)=>{
-        rig.renderTarget=into[i]
+    const renderTo=(target,face,render)=>{
+      const prev=R.getRenderTarget(), side=R.getActiveCubeFace(), level=R.getActiveMipmapLevel()
+      try {
+        R.setRenderTarget(target,face)
+        return render()
+      } finally { R.setRenderTarget(prev,side,level) }
+    }
+    try {
+      await renderTo(probes[0][1],0,()=>R.compileAsync(scene,rig.children[0]))
+      const textures=new Set()
+      root.traverse(o=>{
+        for(const u of Object.values(o.material?.uniforms||{}))
+          if(u.value?.isTexture && !u.value.isRenderTargetTexture)textures.add(u.value)
+      })
+      for(const texture of textures){
+        await nextFrame()
+        R.initTexture(texture)
+      }
+      for(const [z,target] of probes){
         rig.position.set(0,1.45,z)
         rig.updateMatrixWorld(true)
         place(rig)
-        rig.update(R,scene)
-      })
-      into.forEach((t,i)=>{shared['probe'+i].value=t.texture;if(round)next[i].dispose()})
+        for(let face=0;face<6;face++){
+          await nextFrame()
+          target.texture.mipmapsAutoUpdate=face===5
+          renderTo(target,face,()=>R.render(scene,rig.children[face]))
+        }
+      }
+      probes.forEach(([,t],i)=>{shared['probe'+i].value=t.texture})
       shared.probed.value=1
-    }
-    shared.clip.value=2.6
-    scene.background=kept
-    R.setRenderTarget(target)
-    root.visible=was[0]
-    root.rotation.y=was[1]
+      shared.clip.value=2.6
+    } finally { root.visible=false }
   }
   function pose(open,x,z,turn) {
     seat.position.set(x,0,z)
@@ -386,7 +412,7 @@ export async function createOffice(scene,small,light){
     leaves.forEach((door,i)=>door.position.set((i?1:-1)*(.397+.82*open),0,-7.53))
   }
   return {
-    capture, built, chairBuilt, shared,
+    root, capture, built, chairBuilt, shared,
     // Which way, in the world, the ceiling lights throw a shadow from here.
     away(x,z) {
       const flip=Math.cos(root.rotation.y), X=x*flip, Z=z*flip
@@ -417,8 +443,8 @@ export async function createOffice(scene,small,light){
       const roll=T.MathUtils.smoothstep(since,0,.89)
       const t=exit?.open||0
       pose(t,-1.326+roll*.626,-3.69+roll*.485,.75-.99*T.MathUtils.smoothstep(since,.19,1.41))
-      const dip=n.calm?0:T.MathUtils.smoothstep(n.scareAge,3.6,4.5)*(1-T.MathUtils.smoothstep(n.scareAge,5.8,7.4))
-      shared.lights.value=1-.62*dip-.68*t
+      // Keep the desk lamps steady until the exit opens.
+      shared.lights.value=1-.68*t
       place(cam)
     }
   }

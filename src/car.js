@@ -1,3 +1,4 @@
+import { gripGeometry, gripShader, joinRails } from './grip-mesh.js'
 import { trail, bleed } from './trail.js'
 import { dressSaloon, fittings } from './carriage-print.js';
 import { finishCarriage, saloonSpill, tagDoors } from './carriage.js';
@@ -68,7 +69,9 @@ const dreamLight = tube => `if (uEmptyAisle > 0.) {
     tint = mix(vec3(.63,.59,.26),vec3(1.38,1.11,.42),live);
   } else if (kind < 5.5) {
     float cold = max(smoothstep(.13,1.28,abs(vKrlW.x)),max(deep,spread));
-    tint = mix(vec3(.66,.95,1.04),vec3(.14,.76,1.29),cold);
+    // Frosted panes cast a cool fill. Keep the fluorescent light and
+    // reflected colour from the upholstery in the lower half of the car.
+    tint = mix(vec3(.91,1.,1.04),vec3(.56,.88,1.13),cold);
   } else if (kind > 7.5) {
     tint = mix(vec3(.34,.49,.46),vec3(.92,1.1,.98),live);
   } else if (kind > 6.5) {
@@ -167,24 +170,61 @@ export async function car(scene, bin, M, L, ctx, train, dark) {
     const lm = m.lm; if (k.startsWith('proto_')) continue; const g = mesh(bin, m, k === 'screen' || k === 'led'), mt = T[k]; if (!mt) { console.warn('no material', k); continue }
     if (lm) { part[k] = lm; mt.lightMap = lm === 'big' ? eb : er; mt.lightMapIntensity = 6 * Math.PI }
     if (KIND[k]) mt.defines.KRM = KIND[k]; if (mt.isMeshStandardMaterial && k !== 'glass' && k !== 'acrylic') patch(mt, { lit: LT, box: boxed.has(k), noDiffuse: !!lm, occ: !!lm, preV: lm ? 'attribute float aCar; varying float vCar;' : '', extraV: lm ? 'vCar=aCar;' : '', preF: lm ? OCC(train.K) : '', uniforms: lm ? { uFull: full[lm], uOcc: { value: train.occ } } : {}, extraF: lm ? f => f.replace('#include <lights_fragment_end>', `{ float occ=clamp(dot(krlLight(lightMap,vLightMapUv).rgb,vec3(3.2)),.10,1.); radiance*=occ; }\n#include <lights_fragment_end>`) : '' });
-    finishCarriage(mt, k, doors);
-    const geo = tagDoors(metres(g), k); if (LEAF.has(k)) split(geo, mt, leaf); const o = train.add(scene, geo, mt, k === 'glass' || k === 'acrylic' ? 5 : 0); o.name = k; if (k === 'screen') T.scr = o;
+    finishCarriage(mt, k, doors, ctx.small);
+    const geo = tagDoors(metres(g), k);
+    if (k === 'chrome') joinRails(geo)
+    if (LEAF.has(k)) split(geo, mt, leaf); const o = train.add(scene, geo, mt, k === 'glass' || k === 'acrylic' ? 5 : 0); o.name = k; if (k === 'screen') T.scr = o;
   }
   train.exterior = platformSide(scene, train, doors, st, ctx);
   const detailed = fittings(prints);
   train.add(scene, detailed.geometry, patch(detailed.material, { lit: LT })).name = 'fittings';
-  const K = train.K, n = L.straps.length, base = L.straps.map(s => new THREE.Matrix4().makeRotationY(s[2] ? 0 : Math.PI / 2).setPosition(s[0], 1.9, -s[1])), hold = new THREE.InstancedBufferAttribute(new Float32Array(n * K), 1), ph = new THREE.InstancedBufferAttribute(new Float32Array(n * K).map((_, i) => (i % n) * 1.7 % 6.3), 1), sm = [], far = []; let LS = .2; const V = () => `{ int i0=int(mod(iPh*7.,4.)), i1=int(mod(iPh*11.+1.,4.)); vec4 w=mix(uPd[i0],uPd[i1],fract(iPh*3.7))*(1.-iHold)*(.80+.40*fract(iPh*5.3)); float len=-transformed.y; vec2 o=w.xy*len+w.zw*max(len-${LS.toFixed(3)},0.); transformed.xz+=o*mat2(instanceMatrix[0].xz,instanceMatrix[2].xz); transformed.y+=dot(o,o)*.5/max(len,.05); }`;
-  for (const k of ['strap', 'ring']) { const g = mesh(bin, M['proto_' + k]), geo = g.lods[0], P = geo.attributes.position, F = new Float32Array(P.count * 3), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).applyMatrix4(g.S).toArray(F, i * 3); geo.setAttribute('position', new THREE.BufferAttribute(F, 3)); if (k === 'strap') { let y = 0; for (let i = 1; i < F.length; i += 3) y = Math.min(y, F[i]); LS = -y } if (k === 'ring') { geo.computeBoundingBox(); const b = geo.boundingBox, z = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), th = Math.min(z.x, z.z) / 2, thin = z.x < z.z, ring = (a, b) => { const t = new THREE.TorusGeometry((thin ? z.z : z.x) / 2 - th, th, a, b); t.scale(1, z.y / (thin ? z.z : z.x), 1); if (thin) t.rotateY(Math.PI / 2); t.translate(c.x, c.y, c.z); return t }, t = ring(...(train.D < 3 ? [9, 36] : [9, 40])); geo.userData.far = ring(5, 14); for (const n of ['position', 'normal', 'uv']) geo.setAttribute(n, t.attributes[n]); geo.setIndex(t.index); geo.clearGroups() } geo.setAttribute('iHold', hold); geo.setAttribute('iPh', ph);
-    const o = new THREE.InstancedMesh(geo, patch(T[k], { box: 0, lit: { ...LT, n }, uniforms: { uPd: ctx.pend }, preV: 'uniform vec4 uPd[4]; attribute float iHold; attribute float iPh;', extraV: V() }), n * K); base.forEach((m, i) => o.setMatrixAt(i, m));
-    // The priority bays have amber grab loops. The remaining nylon yellows at different rates.
-    const amber = new THREE.Color(k === 'strap' ? 0xffbe5a : 0xffab3d), white = new THREE.Color();
-    for (let i = 0; i < n * K; i++) {
-      const j = i % n, end = Math.abs(L.straps[j][1]) > 7.9;
-      o.setColorAt(i, end ? amber : white.setRGB(1, .98, .83 + .16 * (j * .618 % 1)));
+  const K = train.K, n = L.straps.length
+  const base = L.straps.map(s => new THREE.Matrix4().makeRotationY(s[2] ? 0 : Math.PI / 2).setPosition(s[0], 1.9, -s[1]))
+  const hold = new THREE.InstancedBufferAttribute(new Float32Array(n*K), 1)
+  const ph = new THREE.InstancedBufferAttribute(Float32Array.from({ length: n*K }, (_, i) => (i%n)*1.7%6.3), 1)
+  const unheld = new THREE.InstancedBufferAttribute(new Float32Array(n*(K-1)), 1)
+  const sm = [], far = []
+  for (const k of ['strap', 'ring']) {
+    const geometry = distant => gripGeometry(k, ctx.small, distant)
+      .setAttribute('iHold', distant ? unheld : hold).setAttribute('iPh', ph)
+    const material = off => patch(off ? T[k].clone() : T[k], {
+      box: 0, lit: { ...LT, n, off }, uniforms: { uPd: ctx.pend }, ...gripShader
+    })
+    const o = new THREE.InstancedMesh(geometry(false), material(0), n*K)
+    base.forEach((m, i) => o.setMatrixAt(i, m))
+    // Priority bays have amber grab loops. The remaining nylon yellows at different rates.
+    const amber = new THREE.Color(k === 'strap' ? 0xffbe5a : 0xffab3d), white = new THREE.Color()
+    for (let i = 0; i < n*K; i++) {
+      const j = i%n, end = Math.abs(L.straps[j][1]) > 7.9
+      o.setColorAt(i, end ? amber : white.setRGB(1, .98, .83 + .16 * (j * .618 % 1)))
     }
-    o.frustumCulled = false; o.count = n; scene.add(o); sm.push(o);
-    // straps in the other cars: nobody holds them, and from here a simple ring is enough
-    const fg = geo.userData.far || geo.clone(); fg.setAttribute('iHold', new THREE.InstancedBufferAttribute(new Float32Array(n * (K - 1)), 1)); fg.setAttribute('iPh', ph); const f = new THREE.InstancedMesh(fg, patch(T[k].clone(), { box: 0, lit: { ...LT, n, off: 1 }, uniforms: { uPd: ctx.pend }, preV: 'uniform vec4 uPd[4]; attribute float iHold; attribute float iPh;', extraV: V() }), n * (K - 1)); f.instanceColor = o.instanceColor; f.instanceMatrix.setUsage(THREE.DynamicDrawUsage); f.frustumCulled = false; f.count = 0; scene.add(f); far.push(f); { const r = new THREE.InstancedMesh(fg, o.material, n); base.forEach((m, i) => r.setMatrixAt(i, m)); r.instanceColor = o.instanceColor; r.frustumCulled = false; r.layers.set(3); scene.add(r) } } const scr = T.scr; delete T.scr; return { doors, lights: { full: { big: lb, rest: lr }, bare: { big: eb, rest: er } }, mesh: sm, far, n, base, hold, T, part, full, screen: scr }
+    o.frustumCulled = false
+    o.count = n
+    scene.add(o)
+    sm.push(o)
+
+    // Through the gangway no passenger touches a loop. Reflected grips still
+    // have to stay in the same hand, so only share the underlying mesh data.
+    const fg = geometry(true)
+    const f = new THREE.InstancedMesh(fg, material(1), n*(K-1))
+    f.instanceColor = o.instanceColor
+    if (far.length) f.instanceMatrix = far[0].instanceMatrix
+    f.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    f.frustumCulled = false
+    f.count = 0
+    scene.add(f)
+    far.push(f)
+
+    const reflected = new THREE.BufferGeometry().setIndex(fg.index)
+    for (const [key, attr] of Object.entries(fg.attributes)) reflected.setAttribute(key, key === 'iHold' ? hold : attr)
+    const r = new THREE.InstancedMesh(reflected, o.material, n)
+    r.instanceMatrix = o.instanceMatrix
+    r.instanceColor = o.instanceColor
+    r.frustumCulled = false
+    r.layers.set(3)
+    scene.add(r)
+  }
+  const scr = T.scr; delete T.scr; return { doors, lights: { full: { big: lb, rest: lr }, bare: { big: eb, rest: er } }, mesh: sm, far, n, base, hold, T, part, full, screen: scr }
 }
 
 const LEAF = new Set(['steel', 'glass', 'rubber', 'chrome']);

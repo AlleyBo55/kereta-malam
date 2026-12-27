@@ -1,16 +1,17 @@
 import './reload.js'
-import { initialQuality, sampleCadence, tune, viewport } from './quality.js'
+import { poseCrowd } from './crowd.js'
+import { initialQuality, sampleCadence, shouldRender, tune, viewport } from './quality.js'
 import { loadRecordings } from './recordings.js'
 import { updateGuide } from './guide.js'
 import './guide.css'
-import { bodyPulse, fearResponse } from './panic.js'
-import { createOffice, OFFICE_LAYER } from './office.js'
+import { fearResponse } from './panic.js'
 import { loadRooms } from './rooms.js'
 import { loadBlood } from './blood.js'
 import { Commute, closestDoor, PREVIEWS } from './commute.js'
-import { framePocong } from './pocong.js'
+import { framePocong, loadPocong } from './pocong.js'
+import { SceneStream, downloadScene } from './scene-stream.js'
+import { preparePresence, warmPresence } from './shadow-presence.js'
 import { performVisitor } from './visitor-motion.js'
-import { officeLight } from './office-light.js'
 import { officeLook, react } from './reactions.js'
 import { kaiBody } from './kai-body.js'
 import { Story } from './story.js'
@@ -26,7 +27,7 @@ import './rankings.css'
 import { updateTape } from './tape.js'
 import { initRankings } from './rankings.js'
 import { drawDisplay } from './display.js';
-import { Mirror } from './mirror.js'; import * as THREE from 'three'; import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'; import { ready, bytes, url } from './load.js'; import { car } from './car.js'; import { People } from './people.js'; import { Ride } from './ride.js'; import { Sound, nextStation } from './sound.js'; import { dust } from './dust.js'; import { Film, Hand } from './film.js'; import { Train, CARS, PITCH } from './train.js'; import { STOPS } from './night.js'; import { Director } from './director.js';
+import { Mirror } from './mirror.js'; import * as THREE from 'three'; import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'; import { ready, bytes, url } from './load.js'; import { car } from './car.js'; import { People } from './people.js'; import { Ride } from './ride.js'; import { Sound, nextStation } from './sound.js'; import { dust } from './dust.js'; import { Film, Hand } from './film.js'; import { Train, CARS } from './train.js'; import { STOPS } from './night.js'; import { Director } from './director.js';
 const CAST = ['a01', 's08', 'c04', 'c03', 'b04', 'd04'], GUESTS = ['b04', 'd04'];   // four people are on the train. two are not
 const $ = q => document.querySelector(q), P = new URLSearchParams(location.search)
 let touch=touchDevice()
@@ -37,7 +38,31 @@ const {small,tablet}=q
 const DARK = !['st', 'day', 'car'].some(k => P.has(k))
 const COMMUTE = DARK
 const PREVIEW = COMMUTE && PREVIEWS.includes(P.get('preview')) ? P.get('preview') : null
-const cv = $('#c')
+const cv = $('#c'), go = $('#go')
+let loadTimer, loadFailed=false
+function retryLoading(message) {
+  clearTimeout(loadTimer)
+  go.textContent=message
+  go.disabled=false
+  go.onclick=()=>location.reload()
+}
+function loading(message) {
+  if(loadFailed)return
+  go.textContent=message
+  go.disabled=true
+  clearTimeout(loadTimer)
+  loadTimer=setTimeout(()=>retryLoading('Still loading · Retry'),45000)
+}
+function failLoading(error) {
+  loadFailed=true
+  retryLoading('Loading failed · Retry')
+  console.error(error)
+}
+async function readJSON(name) {
+  const response=await fetch(url(name))
+  if(!response.ok)throw new Error(name+' '+response.status)
+  return response.json()
+}
 const R = (() => {
   try {
     return new THREE.WebGLRenderer({ canvas:cv, antialias:P.has('nofilm'), powerPreference:small ? 'default' : 'high-performance', preserveDrawingBuffer:P.has('shot') })
@@ -52,7 +77,12 @@ R.info.autoReset = true
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .07, 6000), sway = { value: new THREE.Vector3() }; cam.rotation.order = 'YXZ';
 const noise = (() => { const n = 256, d = new Uint8Array(n * n * 4); let s = 7; for (let i = 0; i < d.length; i++) { s = Math.imul(s, 1103515245) + 12345 | 0; d[i] = (s >>> 16) & 255 } const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t })(), film = new Film(R, small, noise), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, hand = new Hand(calm);
 const canvasTex = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return [c.getContext('2d'), t] }, [sx, screenT] = canvasTex(1024, 276), [lx, ledT] = canvasTex(512, 80);
-const ctx = { small, quality:q, sway, dream:{value:new THREE.Vector4()}, outage:{value:new THREE.Vector2()}, tunnel:{value:new THREE.Vector4()}, pend: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, noise, screen: screenT, led: ledT, msaa: film.rt.samples > 0, lit: { value: new Float32Array((small ? 2 : 3) + 2).fill(1) }, pass: { value: new THREE.Vector2(99, 0) }, sync: { value: 0 }, dim: { value: 1 }, hk: { value: 1 }, gl: { value: .75 }, ra: { value: null }, rb: { value: null }, rm: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, ron: { value: new THREE.Vector2() }, wl: { value: new THREE.Vector2() }, fog: { value: new THREE.Vector2() }, sh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, bl: { value: new THREE.Vector4() }, ev: { value: Array.from({ length: (small ? 2 : 3) + 2 }, () => new THREE.Vector4()) }, hit: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) } }, route = await fetch(url('world/route.json')).then(r => r.json()), ride = new Ride(route), ST = route.stations.map(s => s[0]), snd = new Sound(), view = DARK ? { g: new THREE.Group(), sky: null, frame: () => ({ tx: 0, ty: 1 }), update() { }, peek() { }, fill() { }, prime: async () => { }, load: async () => { } } : new (await import('./world.js')).World(scene, ride, small), folk = new People(scene, ctx), rake = new Train(view, ride, small, P.has('still')); if (P.has('car')) { rake.k = +P.get('car'); rake.move() }
+loading('Loading route')
+const route = await readJSON('world/route.json').catch(error=>{
+  failLoading(error)
+  throw error
+})
+const ctx = { small, quality:q, sway, dream:{value:new THREE.Vector4()}, outage:{value:new THREE.Vector2()}, tunnel:{value:new THREE.Vector4()}, pend: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0,0,0,0)) }, noise, screen: screenT, led: ledT, msaa: film.rt.samples > 0, lit: { value: new Float32Array((small ? 2 : 3) + 2).fill(1) }, pass: { value: new THREE.Vector2(99, 0) }, sync: { value: 0 }, dim: { value: 1 }, hk: { value: 1 }, gl: { value: .75 }, ra: { value: null }, rb: { value: null }, rm: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, ron: { value: new THREE.Vector2() }, wl: { value: new THREE.Vector2() }, fog: { value: new THREE.Vector2() }, sh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, bl: { value: new THREE.Vector4() }, ev: { value: Array.from({ length: (small ? 2 : 3) + 2 }, () => new THREE.Vector4()) }, hit: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) } }, ride = new Ride(route), ST = route.stations.map(s => s[0]), snd = new Sound(), view = DARK ? { g: new THREE.Group(), sky: null, frame: () => ({ tx: 0, ty: 1 }), update() { }, peek() { }, fill() { }, prime: async () => { }, load: async () => { } } : new (await import('./world.js')).World(scene, ride, small), folk = new People(scene, ctx), rake = new Train(view, ride, small, P.has('still')); if (P.has('car')) { rake.k = +P.get('car'); rake.move() }
 // ---------- the information screen: live clock, route progress, travel tips
 let paint = -1, panelTick = -1
 const NT = () => night?.on ? night : null
@@ -184,12 +214,7 @@ function walk(dt) {
   // The exit recedes only when advancing into the emergency light.
   const stretch = story && night.kind === 'blackout' && me.vz*night.entry > 0 && night.inspected && !calm
   me.z += me.vz * dt * (stretch ? .36 : 1);
-  // Reversing in the entrance before the first footsteps used to wrap
-  // the train and restart car five. Keep the same aisle and marker.
-  if (story && night.kind === 'blood' && !night.inspected && me.z*night.entry < -PITCH/2) {
-    me.z = -night.entry * (PITCH/2 - .01)
-    me.vz = 0
-  }
+  if (story) night.constrainEntrance()
   if(story && night.complete) me.z=THREE.MathUtils.clamp(me.z,-9.42,9.42)
   // The doorway remains open. Only the small space occupied by the
   // passenger is solid, so walking down the aisle never stops Kai.
@@ -250,8 +275,10 @@ function straps(dt, k) {
   while (kick.length && kick[0].t < t - 1) kick.shift()
 }
 function train(dt) { const k = ride.v / 23.5, s = sway.value; s.x = still ? 0 : (Math.sin(T * 1.27) * .5 + Math.sin(T * 2.13 + 1) * .3 + Math.sin(T * .43) * .5) * .075 * k; s.y = still ? 0 : -ride.a * .10 + Math.sin(T * 1.7) * .02 * k; s.z = T; const j = Math.floor(ride.x / 12.5); if (j !== lj) { lj = j; jv += k * 9; if (!still) kick.push({ t: T, x: (Math.random() - .5) * .16 * k, z: (Math.random() - .5) * .07 * k, d: [] }) } if (!still) straps(dt, k); jv += (-jolt * 700 - jv * 22) * dt; jolt = still ? 0 : THREE.MathUtils.clamp(jolt + jv * dt, -2, 2) }
-let priorWidth=0,priorHeight=0,priorDpr=0
+let priorWidth=0,priorHeight=0,priorDpr=0,resizePending=false
+function requestResize() { resizePending=true }
 function size() {
+  resizePending=false
   const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
   if(priorWidth!==w||priorHeight!==h||devicePixelRatio!==priorDpr){
     viewport(q,w,h,devicePixelRatio)
@@ -264,16 +291,20 @@ function size() {
   if(cv.width!==Math.floor(w*pixelRatio)||cv.height!==Math.floor(h*pixelRatio)){
     R.setDrawingBufferSize(w,h,pixelRatio)
   }
-  cam.aspect = w / h; cam.fov = cc.on ? THREE.MathUtils.clamp(2 * Math.atan(.86 / Math.min(1, Math.max(.62, cam.aspect * .8))) * 180 / Math.PI, 76, 100) * Math.min(1, zoom) : THREE.MathUtils.clamp(2 * Math.atan(Math.tan((COMMUTE ? 31.2 : 27.75) * Math.PI / 180) * Math.max(1, 1.25 / cam.aspect) ** .55) * 180 / Math.PI, 47, 78) * zoom; cam.updateProjectionMatrix() } addEventListener('resize', size); size(); let lz = 1;
+  cam.aspect = w / h; cam.fov = cc.on ? THREE.MathUtils.clamp(2 * Math.atan(.86 / Math.min(1, Math.max(.62, cam.aspect * .8))) * 180 / Math.PI, 76, 100) * Math.min(1, zoom) : THREE.MathUtils.clamp(2 * Math.atan(Math.tan((COMMUTE ? 31.2 : 27.75) * Math.PI / 180) * Math.max(1, 1.25 / cam.aspect) ** .55) * 180 / Math.PI, 47, 78) * zoom; cam.updateProjectionMatrix() } addEventListener('resize', requestResize); size(); let lz = 1;
 // ---------- frame: resolution follows the device so it stays smooth
 let last = 0, ema = 16, held = 0, fr = 0; const fru = new THREE.Frustum(), pm = new THREE.Matrix4(), stat = { fatigue, q, ride, me, folk, R, view, go2, fps: 0, cam, scene, film, rake, ms: 0 };
 if (import.meta.env.DEV || import.meta.env.MODE==='test' || PREVIEW || globalThis.__assets) window.__krl=stat
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) resetControls() })
 const turnButton = $('#turn')
-let inputPaused = false
+let inputPaused = false, lastPanel, lastPanelWidth, lastPanelHeight
 function frame(now) {
   if (!document.hidden && (!run || story?.n.wait)) sampleCadence(q,now)
-  requestAnimationFrame(frame); if (now - last < (cc.on || story?.n.wait ? 30 : 12.5)) return; const raw = last ? now - last : 16.67; last = now; const dt = Math.min(.05, raw / 1000), routeDt = story ? Math.min(.25, raw / 1000) : dt; if (!run || document.hidden || story?.done || pause.active || story?.dialogue?.active && !story.dialogue.live && !story.dialogue.frame) return; T += dt; fr++; const c0 = performance.now(); if (!P.has('halt') && !night?.on) ride.step(dt); if(!story?.dialogue.active) night?.update(routeDt, T); train(dt)
+  requestAnimationFrame(frame)
+  if (!shouldRender(now - last, cc.on || story?.n.wait)) return
+  const raw = last ? now - last : 16.67; last = now; const dt = Math.min(.05, raw / 1000), routeDt = story ? Math.min(.25, raw / 1000) : dt; if (!run || document.hidden || story?.done || pause.active || story?.dialogue?.active && !story.dialogue.live && !story.dialogue.frame) return
+  if (story && streamGate(stream.advance(night)))return
+  T += dt; fr++; const c0 = performance.now(); if (!P.has('halt') && !night?.on) ride.step(dt); if(!story?.dialogue.active) night?.update(routeDt, T); train(dt)
   story?.update(routeDt)
   if(story) updateTape(night,story)
 
@@ -321,19 +352,21 @@ function frame(now) {
     updateGuide(night,story)
     performVisitor(story,cam,dt)
     fearResponse(story,cam,routeDt,still || cc.on)
-    if (!calm && !still) {
-      const pulse = Math.round(bodyPulse(night)*100)/100
-      if (pulse !== story.pulse) {
-        $('#lens').style.setProperty('--pulse',String(pulse))
-        story.pulse=pulse
-      }
-    }
   }
+  // Kai and the train are stationary underneath the puzzle. Keep the
+  // story, keys, audio and clock live, reuse the last drawn 3D frame.
+  if (!resizePending && night?.puzzle && story.panel.p && lastPanel===night.puzzle &&
+      lastPanelWidth===cv.width && lastPanelHeight===cv.height) return
+  lastPanel=night?.puzzle && story.panel.p
+  lastPanelWidth=cv.width
+  lastPanelHeight=cv.height
   if (story) {
     kaiBody(cam,night,routeDt)
     night.office?.update(cam,night)
   }
-  if (zoom !== lz) { lz = zoom; size() }
+  // Changing the canvas dimensions clears WebGL's drawing buffer. Do it
+  // only on a frame that will draw again before the browser presents it.
+  if (resizePending || zoom !== lz) { lz = zoom; size() }
   if (!night?.on) { view.update(); hz?.update(dt, cam) }
   if (hz) hz.g.visible = !night?.on
   // Read the layer after the office cut so the first frame back in the
@@ -344,9 +377,11 @@ function frame(now) {
   if (trainVisible) D?.update(dt, T)
   cam.updateMatrixWorld()
   if (trainVisible) {
+    night?.plat.present?.(cam)
     pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
     fru.setFromProjectionMatrix(pm)
-    rake.update(T, cam, fru)
+    if (night?.crowd?.present) poseCrowd(night, fru)
+    rake.update(T, cam, fru, q.level)
     if (!night?.on && fr % 4 === 0) view.peek(cam, fru)
     folk.update(T, dt, cam, fru, q, fr)
     refl?.update(cam, fru, !!night?.on)
@@ -367,9 +402,9 @@ function frame(now) {
         film.setLite(q.level==='low')
         ctx.msaa=film.rt.samples>0
       }
-      size()
+      requestResize()
     }
-  } else if (held > 1.2 && T > 3 && !cc.on && !P.has('fix')) { if (ema > 21 && q.dpr > q.min) { q.dpr = Math.max(q.min, q.dpr * .88); held = 0; size() } else if (ema < 17.4 && q.dpr < q.max && held > 7) { q.dpr = Math.min(q.max, q.dpr * 1.07); held = 0; size() } }
+  } else if (held > 1.2 && T > 3 && !cc.on && !P.has('fix')) { if (ema > 21 && q.dpr > q.min) { q.dpr = Math.max(q.min, q.dpr * .88); held = 0; requestResize() } else if (ema < 17.4 && q.dpr < q.max && held > 7) { q.dpr = Math.min(q.max, q.dpr * 1.07); held = 0; requestResize() } }
 }
 // a graphics chip that gives up gets the light version instead of a frozen page
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); run = false; try {
@@ -379,7 +414,7 @@ $('#start').inert = false; $('#start').classList.remove('off')
 go.disabled = false
 go.textContent = 'Graphics interrupted. Reload'
 go.onclick = () => location.reload() });
-let run = false, refl = null, D, hz, night = null, story = null; const go = $('#go'); $('#how').textContent = touch ? 'Drag on the left to walk and on the right to look around.' : 'Drag to look, WASD to walk, scroll to zoom, C for CCTV.';
+let run = false, refl = null, D, hz, night = null, story = null; $('#how').textContent = touch ? 'Drag on the left to walk and on the right to look around.' : 'Drag to look, WASD to walk, scroll to zoom, C for CCTV.';
 let titleMuted=false
 const pause = new Pause({getStory:()=>story,snd,resetControls})
 const credits = $('#artCredits')
@@ -475,22 +510,85 @@ async function warm() {
     t.dispose()
   }
 }
-async function boot() {
-  loadRooms(); loadBlood()
-  await ready; const [M, L] = await Promise.all([small ? 'scene_s.json' : 'scene.json', 'layout.json'].map(f => fetch(url(f)).then(r => r.json()))), pr = { a: 0, b: 0, c: 0 }, tick = () => go.textContent = `Loading ${Math.round((pr.a * .15 + pr.b * .45 + pr.c * .4) * 100)}%`; const ids = Object.keys(M.people).filter(i => CAST.includes(i) && (!COMMUTE || !GUESTS.includes(i)));
-  const [cb, pb, env] = await Promise.all([bytes('car.bin', x => { pr.a = x; tick() }), bytes(small ? 'people_s.bin' : 'people.bin', x => { pr.b = x; tick() }), new HDRLoader().loadAsync(url(DARK ? 'env_n.hdr' : 'env.hdr')), DARK ? 0 : view.load(route)]); env.mapping = THREE.EquirectangularReflectionMapping; if (film.hdr) { const pg = new THREE.PMREMGenerator(R); scene.environment = pg.fromEquirectangular(env).texture; scene.environmentRotation.y = Math.PI / 2; pg.dispose() } env.dispose();
-  folk.R = R; folk.fine = !small && !tablet; folk.night = DARK; folk.small = small; ctx.hk.value = DARK ? 1 : 1.7; if (!DARK) view.fill(true); const straps = await car(scene, cb, M.car, L, ctx, rake, DARK); let n = 0; const Q = ids.slice(); await Promise.all(Array.from({ length: small ? 1 : 2 }, async () => { while (Q.length) { const id = Q.shift(); await folk.add(id, M.people[id], pb, small, GUESTS.includes(id)); pr.c = ++n / ids.length; tick() } })); folk.list.sort((a, b) => a.id < b.id ? -1 : 1); rake.start(folk, L, straps); refl = stat.refl = new Mirror(scene, R, ctx, rake, folk, small || !film.hdr, film.rt.texture.type); refl.setQuality(q.level); night = stat.night = new (COMMUTE ? Commute : Director)({ ctx, car: straps, scene, R, rake, view, ride, snd, me, folk, dark: DARK, calm, morning }); if (COMMUTE) { night.fatigue = fatigue; night.preview = PREVIEW; story = stat.story = new Story(night,touch) } rake.onCross = e => night.cross(e); night.plat.cam = cam; if (DARK) { await night.load(); night.open(); if(COMMUTE) kaiBody(cam,night,0); } D = await dust(scene, small).catch(e => (console.warn('dust', e), null)); if (DARK) {
-    go.textContent='Preparing train'
-    await rest(16)
-    if(COMMUTE && (night.cleared<6 || night.kind==='rooms')) {
-      const compactOffice=small || tablet
-      night.office=await createOffice(scene,compactOffice,await officeLight(compactOffice))
-      cam.layers.enable(OFFICE_LAYER)
+// Upload texture atlases separately from the first frame of an encounter.
+// A temporary scene keeps them out of culling and mirror passes until ready.
+async function stageCast(visitor) {
+  const group=new THREE.Scene()
+  if(visitor) {
+    await downloadScene(signal=>preparePresence(small,signal))
+    warmPresence(night,group)
+  } else await loadPocong(night,group)
+  if(!group.children.length)throw Error("Cast unavailable")
+  if(run){
+    const maps=new Set()
+    group.traverse(o=>{
+      for(const u of Object.values(o.material?.uniforms||{}))
+        if(u.value?.isTexture && !u.value.isRenderTargetTexture)maps.add(u.value)
+    })
+    for(const t of maps){
+      await new Promise(requestAnimationFrame)
+      R.initTexture(t)
     }
+    await R.compileAsync(group,cam,scene)
+  }
+  scene.add(...group.children.slice())
+}
+const stream=new SceneStream([
+  {kind:'shadow',ahead:n=>n.cleared===1 || (!n.cleared && n.age>1.5),prepare:()=>stageCast(true)},
+  {kind:'blood',ahead:n=>n.cleared>=1 && n.cleared<4,prepare:()=>stageCast(false)},
+  {kind:'rooms',ahead:n=>n.cleared>=3 && n.cleared<6,prepare:async()=>{
+    const compact=small || tablet || q.level==='low' || !film.hdr
+    const {prepareOffice}=await downloadScene(import('./office.js'))
+    night.office=await prepareOffice(scene,R,compact,film.hdr,()=>night.puzzle || !run)
+  }}
+])
+let gate
+function streamGate(job) {
+  if(!job) {
+    if(gate) {
+      gate.remove()
+      gate=null
+      resetControls()
+      last=performance.now()
+      cv.focus()
+    }
+    return false
+  }
+  if(!gate){
+    resetControls()
+    gate=document.createElement('div')
+    gate.id='sceneGate'
+    gate.setAttribute('role','status')
+    const button=document.createElement('button')
+    button.onclick=()=>stream.start(job)
+    gate.append(button)
+    document.body.append(gate)
+  }
+  const button=gate.firstChild
+  if(button.disabled===!!job.error || !button.textContent) {
+    button.disabled=!job.error
+    button.textContent=job.error?'Couldn’t load this car · Retry':'Opening the door…'
+    if(job.error)button.focus()
+  }
+  return true
+}
+async function boot() {
+  loading('Loading train')
+  loadRooms(); loadBlood()
+  await ready; const [M, L] = await Promise.all([small ? 'scene_s.json' : 'scene.json', 'layout.json'].map(readJSON)), pr = { a: 0, b: 0, c: 0 }, tick = () => loading(`Loading ${Math.round((pr.a * .15 + pr.b * .45 + pr.c * .4) * 100)}%`); const ids = Object.keys(M.people).filter(i => CAST.includes(i) && (!COMMUTE || !GUESTS.includes(i)));
+  const [cb, pb, env] = await Promise.all([bytes('car.bin', x => { if(x!=null)pr.a = x; tick() }), bytes(small ? 'people_s.bin' : 'people.bin', x => { if(x!=null)pr.b = x; tick() }), new HDRLoader().loadAsync(url(DARK ? 'env_n.hdr' : 'env.hdr')), DARK ? 0 : view.load(route)]); env.mapping = THREE.EquirectangularReflectionMapping; if (film.hdr) { const pg = new THREE.PMREMGenerator(R); scene.environment = pg.fromEquirectangular(env).texture; scene.environmentRotation.y = Math.PI / 2; pg.dispose() } env.dispose();
+  folk.R = R; folk.fine = !small && !tablet; folk.night = DARK; folk.small = small; ctx.hk.value = DARK ? 1 : 1.7; if (!DARK) view.fill(true); const straps = await car(scene, cb, M.car, L, ctx, rake, DARK); let n = 0; const Q = ids.slice(); await Promise.all(Array.from({ length: small ? 1 : 2 }, async () => { while (Q.length) { const id = Q.shift(); await folk.add(id, M.people[id], pb, small, GUESTS.includes(id)); pr.c = ++n / ids.length; tick() } })); folk.list.sort((a, b) => a.id < b.id ? -1 : 1); rake.start(folk, L, straps); refl = stat.refl = new Mirror(scene, R, ctx, rake, folk, small || !film.hdr, film.rt.texture.type); refl.setQuality(q.level); night = stat.night = new (COMMUTE ? Commute : Director)({ ctx, car: straps, scene, R, rake, view, ride, snd, me, folk, dark: DARK, calm, morning }); if (COMMUTE) { night.fatigue = fatigue; night.preview = PREVIEW; story = stat.story = new Story(night,touch) } rake.onCross = e => night.cross(e); night.plat.cam = cam; if (DARK) { await night.load(); night.open(); if(COMMUTE) kaiBody(cam,night,0); } D = await dust(scene, small, ctx).catch(e => (console.warn('dust', e), null)); if (DARK) {
+    loading('Preparing train')
+    await rest(16)
+    if(PREVIEW && night.kind!=='rooms') await stream.preview(night)
     await warm()
-    night.office?.capture(R)
-    cam.layers.disable(OFFICE_LAYER)
+    if(PREVIEW && night.kind==='rooms') {
+      loading('Preparing office')
+      await stream.preview(night)
+    }
   } else await R.compileAsync(scene,cam)
+  clearTimeout(loadTimer)
+  go.onclick=()=>enter()
   go.disabled = false; go.textContent = PREVIEW ? 'Enter preview' : 'Board train'; run = true; stat.ready = true; if (!DARK) far(); if (P.has('go')) enter(false) }
 function enter(s = true) { $('#start').classList.add('off'); document.body.classList.add('in'); last = 0; $('#start').inert = true
   if(story)night.deviceHint=tablet?'tablet':q.profile.startsWith('mobile')?'phone':'desktop'
@@ -508,12 +606,12 @@ function enter(s = true) { $('#start').classList.add('off'); document.body.class
     }
     for (const event of ['pointerdown','keydown','touchend']) addEventListener(event,unlock,{passive:true})
   }
-  if (night?.pre) night.board(); cv.focus?.() } go.onclick = () => enter(); $('#eye').onclick = () => { cctv(!cc.on); cv.focus?.() }; $('#nxt').onclick = () => turn(1); addEventListener('keydown', e => { if (!document.body.classList.contains('in') || e.repeat) return; if (e.code === 'KeyC') cctv(!cc.on); if (cc.on && e.code === 'Escape') cctv(false); if (cc.on && e.code === 'ArrowRight') turn(1); if (cc.on && e.code === 'ArrowLeft') turn(-1) }); stat.cctv = cctv; stat.turn = turn; stat.cc = cc; $('#snd').onclick = e => {
+  if (night?.pre) night.board(); cv.focus?.() } $('#eye').onclick = () => { cctv(!cc.on); cv.focus?.() }; $('#nxt').onclick = () => turn(1); addEventListener('keydown', e => { if (!document.body.classList.contains('in') || e.repeat) return; if (e.code === 'KeyC') cctv(!cc.on); if (cc.on && e.code === 'Escape') cctv(false); if (cc.on && e.code === 'ArrowRight') turn(1); if (cc.on && e.code === 'ArrowLeft') turn(-1) }); stat.cctv = cctv; stat.turn = turn; stat.cc = cc; $('#snd').onclick = e => {
   const unlocking = !snd.c
   if (unlocking) {
     snd.on = true
     snd.start()
-    if (night?.on && !story?.done) {
+    if (snd.ok && night?.on && !story?.done) {
       snd.night(true)
       night.resumeScene?.()
     }
@@ -521,7 +619,7 @@ function enter(s = true) { $('#start').classList.add('off'); document.body.class
   else snd.toggle()
   if (snd.on) snd.testSound()
   soundLabel()
-  if (unlocking && snd.on && story && !night.preview && !night.round && !story.done && !night.woke) {
+  if (unlocking && snd.ok && story && !night.preview && !night.round && !story.done && !night.woke) {
     story.index = 0
     story.until = 0
   }
@@ -554,4 +652,4 @@ $('#testAudio').onclick = () => {
   titleMuted=playing
   soundLabel()
 }
-requestAnimationFrame(frame); boot().catch(e => { console.error(e); go.textContent = 'Loading failed. Reload the page' });
+requestAnimationFrame(frame); boot().catch(failLoading)

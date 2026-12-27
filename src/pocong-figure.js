@@ -3,7 +3,7 @@
 import {
   BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, Object3D, ShaderMaterial, Vector3
 } from 'three'
-import {bytes,tex} from './load.js'
+import {sceneFiles} from './load.js'
 
 function unpack({buffer}){
   if(new TextDecoder().decode(new Uint8Array(buffer,0,8))!=='KRLPCG01')throw Error('Invalid Pocong model')
@@ -63,7 +63,8 @@ const vertexShader=`
 
 const fragmentShader=`
   uniform sampler2D cloth,surface,rough,grain;
-  uniform float ember;
+  uniform float ember,tube;
+  uniform vec4 tunnel;
   varying vec3 p,eye,worldN;
   varying vec2 coords;
   varying float ao;
@@ -93,15 +94,20 @@ const fragmentShader=`
     vec3 T=t*sx.x+b*sy.x,B=t*sx.y+b*sy.y;
     float inv=inversesqrt(max(1.e-20,max(dot(T,T),dot(B,B))));
     N=normalize(N*max(.6,normalTex.z)+inv*(T*normalTex.x+B*normalTex.y)*.76);
-    vec3 L=normalize(vec3(-.39,.95,.45));
-    vec3 rear=normalize(vec3(.58,.58,-.81));
+    // Both gangways share the same shroud. The strongest tube is on
+    // the aisle side, and the blood-stained floor returns a dull red.
+    vec3 L=normalize(vec3(.39*tunnel.w,.95,.45*tunnel.w));
+    vec3 rear=normalize(vec3(-.58*tunnel.w,.58,-.81*tunnel.w));
     vec3 H=normalize(V+L);
-    float wrap=max(0.,.18+.82*dot(L,N));
+    float lamp=smoothstep(.025,.68,tube);
+    float wrap=max(0.,.15+.85*dot(L,N));
     float edge=pow(1.-saturateDot(V,N),3.);
-    vec3 indirect=vec3(.145,.173,.177)*(.9+.28*N.y);
-    vec3 direct=vec3(.61,.70,.70)*wrap+vec3(.146,.175,.193)*saturateDot(N,rear);
+    vec3 indirect=vec3(.095,.115,.127)*(.88+.28*N.y)*(.54+.46*lamp);
+    indirect+=vec3(.062,.021,.013)*(.68-.54*N.y);
+    vec3 direct=vec3(.51,.575,.55)*wrap*(.14+.86*lamp)+vec3(.104,.133,.149)*saturateDot(N,rear);
     float gloss=pow(saturateDot(N,H),mix(24.,128.,wet));
-    vec3 specular=vec3(.81,.93,1.)*(gloss*(.016+.075*wet)+edge*.032);
+    float nap=(1.-skin)*(1.-wet)*(.5+damp.g)*edge;
+    vec3 specular=vec3(.81,.93,1.)*(gloss*(.01+.067*wet)+edge*.012+nap*.026)*(.26+.74*lamp);
     vec3 c=(color*(indirect+direct)+specular)*ao;
     // Only the scarlet parts of the original irises catch light inside the sockets.
     c+=iris*vec3(.41,.045,.009)*color.r;
@@ -114,7 +120,8 @@ const fragmentShader=`
     gl_FragColor=vec4(c,1.);
   }`
 
-export async function createPocong(n){
+export async function createPocong(n,signal){
+  const {bytes,tex}=sceneFiles(signal)
   const dir='pocong/', ext=n.ctx.small?'-s.webp':'.webp'
   const [geometry,cloth,surface,rough]=await Promise.all([
     bytes(dir+'figure.bin').then(unpack),
@@ -126,7 +133,7 @@ export async function createPocong(n){
   root.name='Pocong'
   const pivot=new Vector3(-.009,1.419,.001)
   const uniforms={
-    cloth:{value:cloth},surface:{value:surface},rough:{value:rough},grain:{value:n.ctx.noise},
+    cloth:{value:cloth},surface:{value:surface},rough:{value:rough},grain:{value:n.ctx.noise},tube:n.ctx.dim,tunnel:n.ctx.tunnel,
     pivot:{value:pivot},drawIn:{value:0},ember:{value:0},grip:{value:0},speech:{value:0}
   }
   const mesh=new Mesh(geometry,new ShaderMaterial({uniforms,vertexShader,fragmentShader}))

@@ -1,15 +1,15 @@
 import { fracture } from './fracture.js'
 import { DOORS } from './carriage.js'
+import { PITCH } from './train.js'
 import { encounter, loadPacket, resetEncounter } from './encounter.js'
-import { warmPresence } from './shadow-presence.js'
 import { warmCrowd, crowd } from './crowd.js'
 import { prepareWreckage, wreckage } from './wreckage.js'
-import { loadPocong, updatePocong } from './pocong.js'
+import { updatePocong } from './pocong.js'
 import { prepareSteps } from './footprints.js'
 import { footprints } from './trail.js'
 import { drain, surge } from './surge.js'
 import { shock } from './panic.js'
-import { prepareFinale } from './recordings.js'
+import { prepare, prepareFinale } from './recordings.js'
 import { walkingShadow } from './walking-shadow.js'
 import { halfAsleep } from './sleep.js'
 import { MathUtils, Vector4 } from 'three'
@@ -83,14 +83,15 @@ export class Commute extends Night {
   }
   get previewStop() { return PREVIEWS.slice(0,5).indexOf(this.preview) }
   async load() {
-    await Promise.all([super.load(), this.dr.ready, loadPocong(this), loadPacket(this.scene).then(m=>this.packet=m), this.previewStop > 0 && this.plat.load(this.previewStop),
+    await Promise.all([super.load(), this.dr.ready, loadPacket(this.scene).then(m=>this.packet=m), this.previewStop > 0 && this.plat.load(this.previewStop),
       this.preview==='rooms' && this.plat.load(3)])
     prepareWreckage(this)
-    warmPresence(this)
     warmCrowd(this)
   }
   open() {
     this.swap(true)
+    this.entryLight = null
+    this.ctx.pass.value.set(99,0)
     this.pre = this.wait = true
     this.rake.empty = false
     this.rake.loop = true
@@ -144,6 +145,7 @@ export class Commute extends Night {
     if (this.previewStop <= 0 && this.preview!=='rooms') this.plat.load(1)
   }
   resumeScene() {
+    prepare(this.snd,this.num)
     if (!this.preview && !this.round) this.snd.message()
     if(this.complete) {
       // A direct Sudimara preview and a late sound unlock both skip the office.
@@ -168,7 +170,7 @@ export class Commute extends Night {
     return ['Next stop', STOPS[p.i+1][0]]
   }
   get led() { return 'KA 1804   TO RANGKASBITUNG   ' + this.text.join('   ').toUpperCase() + '    ' }
-  get flick() { return .003 }
+  get flick() { return 0 }
   get complete() { return this.cleared >= COUNT }
   // The next car is visible through the gangway before Train.cross swaps
   // the two lighting slots. Let its warmer tubes come into view gradually.
@@ -188,6 +190,7 @@ export class Commute extends Night {
     this.kind = this.cards[this.cleared] || 'quiet'
     if(this.kind==='flood' && this.gift.collected) this.gift.foundAt=-10
     this.num=Math.min(COUNT,this.cleared+1)
+    if(!this.wait || this.preview) prepare(this.snd,this.num)
     if(this.kind==='rooms'){
       // Sudimara must also be present on a direct preview or a fast run.
       this.preparePlatform()
@@ -201,6 +204,7 @@ export class Commute extends Night {
     this.shock = null
     this.scareAge = 0
     this.inspected = false
+    this.entranceBlocked = false
     this.started = false
     this.outageAt = 1.3 + Math.random()*1.25
     this.quietSteps = 0
@@ -254,6 +258,19 @@ export class Commute extends Night {
     this.snd.clack(0,.24)
     return true
   }
+  // Train.cross wraps the physical carriage before calling cross(). Stop
+  // at the entrance *before* that wrap so backing up can't reset the scene.
+  // Once inspected, both the wrong-door retry and car five's exits are live.
+  constrainEntrance() {
+    const distance = PITCH / 2 + this.me.z * this.entry
+    if (this.inspected || this.complete || this.kind === 'rooms' || distance > .45) {
+      this.entranceBlocked = false
+    } else if (distance <= 0) {
+      this.me.z = -this.entry * (PITCH / 2 - .01)
+      this.me.vz = 0
+      this.entranceBlocked = true
+    }
+  }
   cross(direction) {
     if (this.complete || this.wait || this.puzzle) return
     const back = direction !== this.entry
@@ -274,6 +291,12 @@ export class Commute extends Night {
       }
     }
     this.entry = direction
+    // Train.cross moves the adjacent carriage into slot 0 before the next
+    // update. Carry its light through that frame and any puzzle pause.
+    if (!this.complete) {
+      this.entryLight = {level:this.lit[1],fade:this.fade,outage:this.ctx.outage?.value.x}
+      this.ctx.dim.value = this.lit[0] = this.lit[1]
+    }
     this.beginCar()
     if (leavingFlood) {
       this.floodExit = Object.assign(leavingFlood, {
@@ -357,12 +380,12 @@ export class Commute extends Night {
   // A single progressive failure leaves the red emergency strips alive.
   // Stop walking: the other pair of feet keeps going for two more steps.
   blackout(dt) {
-    const elapsed=this.scareAge-this.outageAt
-    const t=this.kind==='blood' && elapsed>=0 ? elapsed%5.8 : elapsed
+    const t=this.scareAge-this.outageAt
+    const depth=this.calm ? .17 : this.kind==='blood' ? .42 : .72
     for (let j=0; j<this.lit.length; j++) {
       const a=t+j*.19
-      const dark=smoothstep(a,0,.42)*(1-smoothstep(a,1.48,2.4))
-      this.lit[j]*=1-(this.calm?.48:.94)*dark
+      const dark=smoothstep(a,0,.86)*(1-smoothstep(a,1.48,3.1))
+      this.lit[j]*=1-depth*dark
     }
     this.ctx.dim.value=this.lit[0]
     if(t>=0) this.once('cut'+this.round,()=>{
@@ -397,9 +420,9 @@ export class Commute extends Night {
     dr.reflectedEyes?.(eyes,me,age,entry,this.calm ? 0 : this.glassTime)
     ctx.ev.value[0].set(blood, 0, blood, rooms)
     const red = kind === 'blackout' ? strength : 0
-    const phase = ((this.calm ? age*.24 : age*1.1) + Math.sin(age*.62)*.48) * entry
+    // One slow shift of the window shadow, then the tubes hold steady.
+    const phase = entry * (this.calm ? .08 : .38) * smoothstep(age,.62,13)
     ctx.tunnel.value.set(shadow, phase, red, entry)
-    if (shadow) ctx.pass.value.set(Math.sin(age*.55)*8,.27)
     if ((red || blood) && !this.wait) this.blackout(dt)
     if (eyes && this.glassTime>2.3) this.once('eye'+this.round,()=>this.snd.presence(-.76))
     fracture(this,dt)
@@ -486,11 +509,9 @@ export class Commute extends Night {
     if (p.L < -160) this.once('free' + p.i, () => this.plat.drop(p.i))
     const pl = 1 - smoothstep(at,92,140)
     this.tm.uniforms.uPl.value = pl
-    this.tm.uniforms.uX.value = this.ride.x % 3000
+    this.tm.uniforms.uX.value = this.ride.x
     this.ctx.gl.value = 2.95 - pl * 1.75
-    this.ctx.pass.value.set((this.ride.x % 30) - 15, (1 - pl) * .19)
     const dim = this.kind === 'shadow' || this.kind === 'blackout'
-    const crossing = this.round && !this.calm && !this.floodExit?.crossed ? (1 - smoothstep(this.age,.06,.84)) * .65 : 0
     // The last bay fades like a dying tube. It never flashes.
     const fall = this.started ? smoothstep(this.age,1,2.8) : 0
     const dip = fall * (1-smoothstep(this.age,4.4,7.4))
@@ -501,11 +522,18 @@ export class Commute extends Night {
     const main = (dim ? .36 : .65) + pl * .19 - gloom
     const adjacent=.36 + pl*.19
     for (let k = 0; k < this.lit.length; k++) {
-      const light=k===0 ? main : k===1 ? .12 : .35/k
-      this.lit[k] = MathUtils.lerp(light,adjacent,k<=1 ? door : 0) * (1-crossing)
+      const light=k===0 ? main : k===1 ? .28+.12*pl : .35/k
+      this.lit[k] = MathUtils.lerp(light,adjacent,k<=1 ? door : 0)
     }
     if (this.ctx.outage) this.ctx.outage.value.set(dim ? .91 : MathUtils.lerp(.63-.29*pl,.91,door), this.entry)
     this.fade = .83 + .13 * pl - (dim ? .08 : 0) - .18*gloom
+    if (this.entryLight) {
+      const from=this.entryLight, blend=smoothstep(this.age,0,1.35)
+      this.lit[0]=MathUtils.lerp(from.level,this.lit[0],blend)
+      this.fade=MathUtils.lerp(from.fade,this.fade,blend)
+      if (this.ctx.outage) this.ctx.outage.value.x=MathUtils.lerp(from.outage,this.ctx.outage.value.x,blend)
+      if (blend===1) this.entryLight=null
+    }
     this.ctx.dim.value = this.lit[0]
     this.haunt(dt,T)
     halfAsleep(this,dt)

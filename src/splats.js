@@ -33,7 +33,8 @@ function lens(R,uniforms) {
 }
 
 // Records of 32 bytes: place, radius, tint, axis, length, normal, light, bones.
-export function strandAsset(bytes,count,clip) {
+export async function strandAsset(bytes,count,clip,yieldTask) {
+  if(!count || count>131072) throw Error('Invalid portrait strand count')
   const width=1024, height=Math.ceil(count*2/width), data=new Uint32Array(width*height*4)
   new Uint8Array(data.buffer).set(bytes)
   const map=new DataTexture(data,width,height,RGBAIntegerFormat,UnsignedIntType)
@@ -47,66 +48,136 @@ export function strandAsset(bytes,count,clip) {
       if(w) for(let l=0;l<3;l++) at[i*3+l]+=w*(clip[b+l*4]*x+clip[b+l*4+1]*y+clip[b+l*4+2]*z+clip[b+l*4+3])
     }
   }
+  // Groom.py writes complete locks in importance order, prioritising the
+  // face and loose strands. Cut only at a new root, never through a lock.
+  function prefix(fraction) {
+    let i=Math.min(32768,Math.floor(count*fraction))
+    while(i && bytes[32*i+24]>=bytes[32*(i-1)+24]) i--
+    return i || count
+  }
+  const medium=prefix(.45), far=prefix(.19)
+  const compact=medium<=32768 && far+medium<=count
   const rows=Math.ceil(count/width), order=new Uint32Array(width*rows*8), BINS=4096
+  const bin=new Uint16Array(count), sum=new Uint32Array(BINS+1)
+  let last=globalThis.performance.now()
   for(let k=0;k<8;k++) {
-    const c=Math.cos(k*Math.PI/4), q=Math.sin(k*Math.PI/4), bin=new Uint16Array(count), sum=new Uint32Array(BINS+1), o=order.subarray(k*width*rows)
+    const c=Math.cos(k*Math.PI/4), q=Math.sin(k*Math.PI/4), o=order.subarray(k*width*rows)
+    sum.fill(0)
     for(let i=0;i<count;i++) sum[(bin[i]=Math.max(0,Math.min(BINS-1,((at[i*3]*q+at[i*3+2]*c+.5)*BINS)|0)))+1]++
     for(let i=0;i<BINS;i++) sum[i+1]+=sum[i]
     for(let i=0;i<count;i++) o[sum[bin[i]]++]=i
+    // Full order in the low 17 bits. Two filtered orders share the high
+    // 15 bits, so all three densities cost the same GPU memory as one.
+    if(compact) {
+      let m=0,f=medium
+      for(let i=0;i<count;i++) {
+        const id=o[i]&131071
+        if(id<medium)o[m++]|=id<<17
+        if(id<far)o[f++]|=id<<17
+      }
+    }
+    if(yieldTask && k<7 && globalThis.performance.now()-last>5) {
+      await yieldTask()
+      last=globalThis.performance.now()
+    }
   }
   const sorted=new DataTexture(order,width,rows*8,RedIntegerFormat,UnsignedIntType)
   sorted.internalFormat='R32UI';sorted.minFilter=sorted.magFilter=NearestFilter;sorted.needsUpdate=true
-  return {map,sorted,rows,count}
+  return {map,sorted,rows,count,medium,far,compact}
 }
 
-export function strands(asset,uniforms,{ghost}) {
+export function strands(asset,uniforms,{ghost,quality}) {
   const g=corners()
   g.instanceCount=asset.count
   g.boundingSphere=new Sphere(new Vector3(0,1.2,0),.9)
-  const u={...uniforms,uStrands:{value:asset.map},uOrder:{value:asset.sorted},uFrom:{value:0},uPixels:{value:new Vector2(1,1)}}
+  const u={...uniforms,uStrands:{value:asset.map},uOrder:{value:asset.sorted},uFrom:{value:0},uPixels:{value:new Vector2(1,1)},
+    uOffset:{value:-1},uFade:{value:new Vector3(0,0,1)}}
   const mesh=new Mesh(g,new ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,
     vertexShader:SH_GLSL+PROJECT+`
       uniform highp usampler2D uStrands,uOrder;
-      uniform int uFrom;
+      uniform int uFrom,uOffset;
+      uniform vec3 uFade;
+      uniform vec4 attention,gesture;
       uniform mat4 bones[52];
       varying vec2 q;
       varying vec4 tone;
+      varying vec4 density;
       vec3 small(uint v){return vec3(ivec3(int(v<<24)>>24,int(v<<16)>>24,int(v<<8)>>24))/127.;}
       vec4 four(uint v){return vec4(float(v&255u),float((v>>8)&255u),float((v>>16)&255u),float(v>>24));}
       void main(){
-        int k=int(texelFetch(uOrder,ivec2(gl_InstanceID%1024,uFrom+gl_InstanceID/1024),0).r);
+        int index=gl_InstanceID+max(0,uOffset);
+        uint packedOrder=texelFetch(uOrder,ivec2(index%1024,uFrom+index/1024),0).r;
+        int k=int(uOffset<0 ? packedOrder&131071u : packedOrder>>17);
         ivec2 at=ivec2((k%512)*2,k/512);
         uvec4 a=texelFetch(uStrands,at,0),b=texelFetch(uStrands,at+ivec2(1,0),0);
         vec3 c=vec3(ivec3(int(a.x<<16)>>16,int(a.x)>>16,int(a.y<<16)>>16))/30000.;
         float radius=float((a.y>>16)&255u)/200000.,tint=float(a.y>>24)/255.;
         float light=float(a.w>>24)/255.,along=float(b.z&255u)/255.;
+        // Integrate measured transverse coverage from the 80k-curve master.
+        // Old cached assets carry zeros in the unused bytes.
+        density=(b.z>>24)==1u ? four(b.w)/255. : vec4(.5);
+        float lock=float((b.z>>16)&255u);
+        float front=step(.5,lock);
+        // The rig already carries the roots. Only free ends trail a turn,
+        // then settle against the moving shoulder as she draws a breath.
+        float freeEnd=(1.-smoothstep(.52,.83,c.y))*smoothstep(.04,.94,along);
+        c.x+=freeEnd*(clamp(attention.z,-.004,.004)+gesture.y*.038);
+        c.z+=freeEnd*gesture.x*.0017;
+        // At gameplay distance a bundle a fraction of a pixel wide can
+        // project as a thick spike into the lid. Sweep this lock behind
+        // the adjacent one on the guide. The visitor keeps her wet veil.
+        ${ghost?'':`
+        float temple=(1.-smoothstep(.0,.028,abs(c.x+.051)))*
+          (1.-smoothstep(.008,.040,abs(c.y-.783)))*smoothstep(.064,.090,c.z);
+        c.x-=.0075*temple;
+        radius*=1.-.42*temple;
+        `}
         vec4 j=four(b.x),w=four(b.y)/255.;
         mat4 skin=bones[int(j.x)]*w.x+bones[int(j.y)]*w.y+bones[int(j.z)]*w.z+bones[int(j.w)]*w.w;
         vec3 T=normalize(mat3(skin)*small(a.z)),n=normalize(mat3(skin)*small(a.w));
         vec4 world=modelMatrix*skin*vec4(c,1.);
         vec3 V=normalize(transpose(mat3(modelMatrix))*(cameraPosition-world.xyz));
         q=position.xy;
+        radius*=mix(1.02,.62,front);
         float seen=splat((viewMatrix*world).xyz,mat3(viewMatrix)*mat3(modelMatrix)*T*(float(a.z>>24)/20000.)*1.02,radius,q,2.1);
         // Two highlights: off the cuticle, and tinted back out of the fibre.
         vec3 H=normalize(V+uKey);
         float t1=dot(normalize(T+n*(.10+.10*tint)),H),t2=dot(normalize(T-n*(.16+.14*tint)),H);
-        float s1=pow(sqrt(max(0.,1.-t1*t1)),${ghost?'130.':'190.'}),s2=pow(sqrt(max(0.,1.-t2*t2)),32.);
+        float s1=pow(max(0.,1.-t1*t1),${ghost?'65.':'95.'}),s2=pow(max(0.,1.-t2*t2),16.);
         vec3 root=${ghost?'mix(vec3(.0050,.0055,.0065),vec3(.017,.017,.018),tint*tint)':'mix(vec3(.019,.0092,.0060),vec3(.047,.024,.0145),tint*tint+.25*along)'};
         float side=sqrt(max(0.,1.-dot(T,uKey)*dot(T,uKey)));
         vec3 e=openSky(normalize(n+T*-.15))*light;
         vec3 col=root*(e*1.25+uKeyColor*light*side*.55);
-        col+=uKeyColor*light*light*(s1*${ghost?'.085':'.042'}+s2*root*${ghost?'3.4':'5.2'})*(.35+.65*fract(tint*7.3));
-        tone=vec4(col,seen*(.86-.45*smoothstep(.72,1.,along)));
+        // Fresnel lift over the crown, fading towards individual tips.
+        float fringe=1.-clamp(abs(dot(V,n)),0.,1.);
+        float lustre=(.82+.74*fringe*fringe)*(1.-.24*along);
+        col+=uKeyColor*light*light*(s1*${ghost?'.096':'.056'}+s2*root*${ghost?'3.4':'4.8'})*(.48+.52*fract(tint*7.3))*lustre;
+        // The tube skims the flyaways at the outer contour. The ends
+        // taper well before their last splat, avoiding a solid dark edge.
+        col+=vec3(.057,.092,.11)*e*side*fringe*fringe*(.3+.7*tint);
+        // Let the outermost hairs catch a thin streak from the rail lights.
+        col+=front*(.44+.88*tint)*(s1+.12*s2)*uKeyColor*light*.066;
+        float tip=1.-.68*smoothstep(.63,1.,along);
+        float rootFade=mix(1.,smoothstep(.0,.18,along),front)*mix(1.,.50,step(1.5,lock));
+        float width=dot(density,vec4(.25));
+        float coverage=mix(uFade.z,uFade.y,step(uFade.x,float(k)));
+        tone=vec4(col,seen*tip*rootFade*clamp(.45+width,.51,.98)*coverage);
       }`,
     fragmentShader:`
       varying vec2 q;
       varying vec4 tone;
+      varying vec4 density;
       void main(){
         vec2 d=q*2.1;
-        float a=exp(-.5*dot(d,d))*tone.a;
+        // Four lateral samples blend into their mean below pixel scale.
+        float y=clamp(q.y*1.5+1.5,0.,3.);
+        float band=mix(mix(density.x,density.y,min(y,1.)),mix(density.z,density.w,max(0.,y-2.)),clamp(y-1.,0.,1.));
+        float contrast=1.-smoothstep(.06,.66,fwidth(q.y));
+        float p=(band-dot(density,vec4(.25)))*contrast;
+        float a=exp(-.5*dot(d,d))*tone.a*(1.+p);
         if(a<.012)discard;
-        gl_FragColor=vec4(tone.rgb,a);
+        gl_FragColor=vec4(tone.rgb*(1.-.38*p),min(a,.985));
       }`
   }))
   mesh.name='Hair strands'
@@ -117,6 +188,30 @@ export function strands(asset,uniforms,{ghost}) {
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(back)
     const k=(Math.round(Math.atan2(eye.x,eye.z)/(Math.PI/4))+8)%8
     u.uFrom.value=k*asset.rows
+    // The central 98% of roots span 308–309 mm in the two native grooms.
+    // Project into this pass, including the smaller reflection buffers.
+    const {count,medium,far}=asset
+    const distance=Math.max(.01,Math.hypot(eye.x,eye.y-1.52,eye.z))
+    const px=.154*u.uPixels.value.y*camera.projectionMatrix.elements[5]/distance
+    const scale=quality?.level==='low'?1.22:1
+    const span=asset.compact ? px/scale : Infinity
+    // Blend down to the next set before switching. The surviving locks
+    // carry more coverage when subpixel, keeping the hairline continuous.
+    if(span>136) {
+      const t=Math.min(1,(span-136)/62)
+      g.instanceCount=count
+      u.uOffset.value=-1
+      u.uFade.value.set(medium,t,1.53-.53*t)
+    } else if(span>56) {
+      const t=Math.min(1,(span-56)/38)
+      g.instanceCount=medium
+      u.uOffset.value=0
+      u.uFade.value.set(far,1.53*t,2.24-.71*t)
+    } else {
+      g.instanceCount=far
+      u.uOffset.value=medium
+      u.uFade.value.set(far,0,2.24)
+    }
     mesh.material.uniformsNeedUpdate=true
   }
   return mesh

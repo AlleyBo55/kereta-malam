@@ -21,14 +21,13 @@ export const palms = () => canvas(512, (g, n) => {
 /** GLSL for the window panes: vRow 0 is the carriage you stand in */
 export const PANE = { f: 'uniform vec2 uDoor; uniform sampler2D uCk, uPm; uniform vec4 uHit[4]; uniform vec2 uFog; varying float vRow;' + eyeShader, main: `if(vRow<.5){ float sd=sign(vKrlW.x), ck=0.; for(int i=0;i<4;i++){ vec4 q=uHit[i]; if(q.w>0.&&sd==q.x){ vec2 d=vec2(vKrlW.z-q.y,vKrlW.y-q.z); if(length(d)<q.w*.86){ float a=float(i)*1.7, c=cos(a), s=sin(a); ck=max(ck,texture2D(uCk,mat2(c,-s,s,c)*d/1.7+.5).r); } } }
   ${paneEyes}
-  // Condensate is anchored to each pane. Undo the steel door's movement
-  // so that beads slide into the pocket along with the glass.
+  // Keep beads and frost attached to sliding doors.
+  vec2 pane=vKrlW.zy;
+  float doorOffset=mod(pane.x,4.82)-2.41;
+  bool door=abs(vKrlW.x)>1.44;
+  if(door&&sd*uDoor.x>.5) pane.x-=sign(doorOffset)*.642*uDoor.y;
   if(uGl>1.01&&abs(vKrlW.x)>1.30){
-    vec2 glass=vKrlW.zy;
-    float doorOffset=mod(glass.x,4.82)-2.41;
-    if(abs(vKrlW.x)>1.425&&sd*uDoor.x>.5&&abs(doorOffset)<.65+.642*uDoor.y)
-      glass.x-=sign(doorOffset)*.642*uDoor.y;
-    glass.x+=.27*sd;
+    vec2 glass=pane+vec2(.27*sd,0.);
     float nearGlass=1.-smoothstep(1.9,4.6,distance(cameraPosition,vKrlW));
     vec2 cell=glass*vec2(41.,34.);
     vec3 rnd=textureLod(uNk,(floor(cell)+.5)/256.,0.).rgb;
@@ -55,7 +54,31 @@ export const PANE = { f: 'uniform vec2 uDoor; uniform sampler2D uCk, uPm; unifor
     gl_FragColor.rgb+=sparkle*(vec3(.20,.24,.26)*vLit+vec3(.44,.275,.14)*lamp);
     gl_FragColor.a+=nearGlass*(1.-gl_FragColor.a)*(.31*bead+.10*drip+.28*drop);
   }
-  if(uFog.x>0.){ vec2 w=vec2(fract(vKrlW.z/1.72+.5+sd*.13),clamp((vKrlW.y-.78)/1.02,0.,1.)); vec3 pm=texture2D(uPm,w).rgb; float on=pm.g>.04?step(pm.b/pm.g,uFog.y):0.; float fg=uFog.x*(.30+.34*smoothstep(1.75,.9,vKrlW.y))*(1.-pm.g*on*.95); gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.21,.225,.215)*vLit,fg); gl_FragColor.a=mix(gl_FragColor.a,1.,fg); }
+  if(uFog.x>0.){
+    vec2 w=vec2(fract(pane.x/1.72+.5+sd*.13),clamp((pane.y-.78)/1.02,0.,1.));
+    vec3 pm=texture2D(uPm,w).rgb;
+    float on=pm.g>.04?step(pm.b/pm.g,uFog.y):0.;
+    // Frost grows inward from the cold gasket. Condensation runs down
+    // the pane in uneven lanes; the clear parts retain the reflected car.
+    vec2 q=pane+vec2(.31*sd,.0);
+    vec3 cloud=texture2D(uNk,q*.021).rgb;
+    vec3 crystal=texture2D(uNk,q*.22+cloud.rg*.008).rgb;
+    float fine=texture2D(uNk,q*2.1).b;
+    float run=texture2D(uNk,q*vec2(.43,.011)+cloud.r*.001).r;
+    float frost=.43*cloud.r+.28*crystal.b+.17*run+.12*fine;
+    // Match the three gasket sizes and the centre mullion in carriage.py.
+    float bay=abs(mod(pane.x+2.41,4.82)-2.41);
+    vec2 inset=vec2(min(bay,1.02-bay),.435-abs(pane.y-1.355));
+    if(abs(pane.x)>8.) inset.x=.49-abs(abs(pane.x)-8.76);
+    if(door) inset=vec2(.18-abs(2.41-bay-.325),.44-abs(pane.y-1.27));
+    if(abs(vKrlW.x)<.3) inset=vec2(.25-abs(vKrlW.x),.45-abs(pane.y-1.32));
+    float rim=1.-smoothstep(.0,door?.12:.21,min(inset.x,inset.y));
+    float ice=smoothstep(.39,.81,frost+.20*rim+.13*(1.-w.y));
+    float fg=uFog.x*(.16+.52*ice)*(1.-pm.g*on*.95);
+    float scatter=(.13+.13*w.y+.21*ice)*(.72+.46*fine);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.89,.98,1.)*scatter*vLit,fg);
+    gl_FragColor.a=mix(gl_FragColor.a,1.,fg);
+  }
   gl_FragColor.rgb+=vec3(.62,.68,.66)*ck*(.06+.94*min(vLit,1.)); gl_FragColor.a=mix(gl_FragColor.a,1.,ck*.5); }
   ${BLOOD_G}
   ${ROOM_P}` };

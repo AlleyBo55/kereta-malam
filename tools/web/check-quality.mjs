@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { initialQuality, sampleCadence, viewport, tune } from '../../src/quality.js'
+import { initialQuality, sampleCadence, shouldRender, viewport, tune } from '../../src/quality.js'
 const cases=[
   ['desktop-low',false,768,4,4],['desktop',false,900,8,8],['desktop-high',false,1440,16,8],
   ['mobile-low',true,360,4,2],['mobile',true,390,8,8],['tablet',true,800,8,8],
@@ -43,3 +43,21 @@ for(let i=0;i<20;i++)sampleCadence(display,i*1000/60)
 for(let i=20;i<80;i++)sampleCadence(display,i*1000/30)
 assert.equal(display.cap30,false)
 console.log('Passed',cases.length,'profiles, transient stalls, cut holds, 30 Hz caps, sustained load, recovery and resize.')
+
+for (const [hz,rate] of [[30,30],[60,60],[90,90],[96,96],[100,100],[120,60],[144,72],[240,80]]) {
+  for(const precision of [1,10]) {
+    let previous=0, frames=0
+    for(let i=1;i<=hz*10;i++) {
+      const now=Math.round(i*1000*precision/hz)/precision
+      if(shouldRender(now-previous)){frames++; previous=now}
+    }
+    assert.equal(frames,rate*10,hz+' Hz')
+  }
+}
+assert.equal(shouldRender(17,true),false)
+assert.equal(shouldRender(33,true),true)
+const stalled=initialQuality({touch:false,shortEdge:1080,cores:12,memory:8})
+for(let i=0;i<80;i++)tune(stalled,400)
+assert.equal(stalled.level,'low')
+assert.equal(stalled.mp,stalled.low)
+console.log('Passed 30–240 Hz pacing and persistent severe load.')

@@ -374,3 +374,9 @@ body.finished #c {visibility:hidden}
   .fileStamp {font-size:10px;padding:5px 6px}
   .fileStamp span {font-size:9px}
 }
+
+#sceneGate {
+  position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:#030807;
+}
+#sceneGate button {padding:1em 1.4em;background:#101917;color:#ffe7c8;border:1px solid #687773}
+#sceneGate button:disabled {border-color:transparent;background:none}

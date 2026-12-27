@@ -3,6 +3,8 @@ import { eyelids } from './sleep.js'
 
 const { smoothstep } = THREE.MathUtils
 const euler = new THREE.Euler(0,0,0,'YXZ'), look = new THREE.Quaternion()
+const localEye=new THREE.Vector3(), aim=new THREE.Vector3(), eyeTurn=new THREE.Quaternion()
+const gazeInverse=new THREE.Matrix4()
 
 // Each apparition needs its own gaze. Share the seated geometry, bakes and
 // bind matrices with the commuters, but keep these rigs out of collision.
@@ -39,7 +41,13 @@ function sitter(p, side, z, index) {
   const neutral = new THREE.Quaternion().setFromEuler(euler.set(
     -Math.asin(p.fw.y), Math.atan2(p.fw.x,p.fw.z), 0)).invert()
   const tilt = Math.sin(index*4.1)*.12
-  return {p, root, sk, bones, body, hair, neutral, side, tilt}
+  const reaction = .5+.5*Math.sin(index*2.315)
+  const forward=p.fw.clone().normalize()
+  // The benches don't move. Enclose the seated poses from shoe to hair,
+  // including the height variation and room for shoulders to turn.
+  const x=.8*side
+  const bounds=new THREE.Box3(new THREE.Vector3(x-.67,-.08,z-.5),new THREE.Vector3(x+.67,1.58,z+.5))
+  return {p, root, sk, bones, body, hair, neutral, side, tilt, reaction, forward, bounds}
 }
 
 function fill(n) {
@@ -74,8 +82,6 @@ export function warmCrowd(n) {
 function stare(row, me, time, small) {
   const {p, root, side, bones, hair, body, neutral, tilt} = row
   const dz = me.z-root.position.z, dx = me.x-root.position.x
-  root.visible = Math.sin(me.yaw)*dx + Math.cos(me.yaw)*dz > -1
-  if(!root.visible) return
   const d = Math.hypot(dx,dz)
   body.geometry = p.lods[d<(small?1.45:2.2) ? 0 : d<(small?2.6:4) ? 1 : 2]
   for(let i=0;i<hair.length;i++) {
@@ -86,15 +92,45 @@ function stare(row, me, time, small) {
 
   // Turn up the aisle in a wave, then keep unbroken eye contact even
   // when Kai walks past. The shoulders take a little of the rotation.
-  const turn = smoothstep(time-Math.min(.45,.046*d),.17,1.06)
-  const pitch = -Math.atan2((me.eye || 1.52)-p.J[52].y,d)
-  look.setFromEuler(euler.set(pitch,Math.atan2(side*dz,-side*dx),tilt)).multiply(neutral)
+  const local = time-Math.min(.45,.046*d)-.21*row.reaction
+  const turn = smoothstep(local,.12,.99)
+  const height = p.J[52].y+(bones[1].scale.y-1)*(p.J[52].y-p.J[1].y)
+  const pitch = -Math.atan2((me.eye || 1.52)-height,d)
+  // The eye muscles finish tracking before the chin and shoulders settle.
+  const settle=smoothstep(local,.68,1.62)
+  look.setFromEuler(euler.set(pitch+.036*(1.-settle),Math.atan2(side*dz,-side*dx),tilt*settle)).multiply(neutral)
   bones[3].quaternion.identity().slerp(look,turn*.12)
   bones[4].quaternion.identity().slerp(look,turn*.37)
   bones[5].quaternion.identity().slerp(look,turn*.51)
-  bones[54].quaternion.setFromAxisAngle(p.la,p.lid*(.45-turn*.53))
+  const blink=smoothstep(local,.22,.28)*(1-smoothstep(local,.31,.43))
+  bones[54].quaternion.setFromAxisAngle(p.la,p.lid*(.45-turn*.53+.28*blink))
   bones[55].quaternion.copy(bones[54].quaternion)
   bones[0].updateMatrixWorld(true)
+  if(turn>.01&&d<(small?2.3:4.5)){
+    // Each clone shares the source material, but has independent eye
+    // joints. Aim each one from its own socket so the gaze converges.
+    gazeInverse.copy(bones[5].matrixWorld).invert()
+    localEye.set(side*dz,me.eye||1.52,-side*dx).applyMatrix4(gazeInverse)
+    for(let i=52;i<=53;i++){
+      const eye=bones[i]
+      aim.copy(localEye).sub(eye.position).normalize()
+      eyeTurn.setFromUnitVectors(row.forward,aim)
+      eye.quaternion.identity().rotateTowards(eyeTurn,.43*smoothstep(local,.12,.45))
+      eye.updateMatrixWorld(true)
+    }
+  }
+}
+
+// After camera motion and zoom. The rigs are detached, so an unseen row
+// can skip the entire skeleton traversal and resume at the current beat.
+export function poseCrowd(n, frustum) {
+  const s=n.crowd
+  if(!s?.present)return
+  const small=n.folk.small||n.ctx.quality?.level==='low'
+  for(const row of s.rows) {
+    row.root.visible=frustum.intersectsBox(row.bounds)
+    if(row.root.visible)stare(row,n.me,s.time,small)
+  }
 }
 
 function clear(state) {
@@ -144,7 +180,6 @@ export function crowd(n, dt) {
       row.p.smile.x = grin
       row.p.gz.set(0,0,-.12,1)
       row.p.light.w = 0
-      stare(row,n.me,s.time,n.folk.small||n.ctx.quality?.level==='low')
     }
   }
   if(!s.shut && s.time >= (n.inspected ? 4.6 : 7.2)) {

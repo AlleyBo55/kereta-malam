@@ -8,8 +8,25 @@ const presence = o => o.userData.u?.presence;
 export const REFL = {
   f: 'uniform sampler2D uRa, uRb; uniform mat4 uMx[2]; uniform vec2 uRon;',
   // two faces of the same pane: a clear picture and a fainter one beside it. Little straight on, much more at a slant
-  main: `{ vec3 rn=normalize(cross(dFdx(vKrlW),dFdy(vKrlW))); bool rt=vKrlW.x>0.; if(vRow<.5&&abs(rn.x)>.8&&(rt?uRon.y:uRon.x)>.5){ vec4 rp=(rt?uMx[1]:uMx[0])*vec4(vKrlW,1.); vec2 ru=rp.xy/rp.w*.5+.5, r2=ru+vec2(.0030,.0014); vec3 a=rt?texture2D(uRb,ru).rgb:texture2D(uRa,ru).rgb, b=rt?texture2D(uRb,r2).rgb:texture2D(uRa,r2).rgb;
-    float nv=abs(dot(rn,normalize(cameraPosition-vKrlW))), f1=mix(rt&&cameraPosition.x>1.49?.16:.04,1.,pow(1.-nv,5.)), f2=f1*(1.-f1)*(1.-f1); gl_FragColor=vec4((a*f1+b*f2)*vec3(.95,1.,.97)*uGl,max(opacity,min(.9,f1+f2))); } }`
+  main: `{
+    vec3 rn=normalize(cross(dFdx(vKrlW),dFdy(vKrlW)));
+    bool rt=vKrlW.x>0.;
+    if(vRow<.5&&abs(rn.x)>.8&&(rt?uRon.y:uRon.x)>.5){
+      vec4 rp=(rt?uMx[1]:uMx[0])*vec4(vKrlW,1.);
+      // During a turn the previous reflection may no longer cover this
+      // pane. Avoid stretching the last bright texel across the window.
+      vec2 ru=rp.xy/max(.001,rp.w)*.5+.5;
+      vec2 margin=min(ru,1.-ru);
+      float weight=step(.001,rp.w)*smoothstep(.004,.055,min(margin.x,margin.y));
+      vec2 r2=ru+vec2(.0030,.0014);
+      vec3 a=rt?texture2D(uRb,ru).rgb:texture2D(uRa,ru).rgb;
+      vec3 b=rt?texture2D(uRb,r2).rgb:texture2D(uRa,r2).rgb;
+      float nv=clamp(abs(dot(rn,normalize(cameraPosition-vKrlW))),0.,1.);
+      float f1=mix(rt&&cameraPosition.x>1.49?.16:.04,1.,pow(1.-nv,5.)), f2=f1*(1.-f1)*(1.-f1);
+      vec4 reflected=vec4((a*f1+b*f2)*vec3(.95,1.,.97)*uGl,max(opacity,min(.9,f1+f2)));
+      gl_FragColor=mix(gl_FragColor,reflected,weight);
+    }
+  }`
 };
 export class Mirror {
   constructor(scene, R, ctx, rake, folk, small, type = THREE.HalfFloatType) {

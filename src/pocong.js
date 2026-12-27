@@ -1,3 +1,4 @@
+import { downloadScene } from './scene-stream.js'
 import { Group, MathUtils, Mesh, PlaneGeometry, ShaderMaterial } from 'three'
 import { createSmoker, cigarette } from './garpit.js'
 import { createPocong } from './pocong-figure.js'
@@ -32,9 +33,9 @@ function contact(){
   return shade
 }
 
-export async function loadPocong(n) {
+export async function loadPocong(n,group=n.scene) {
   if(!globalThis.document?.createElement) return
-  const [ghost,man]=await Promise.all([createPocong(n),createSmoker(n)])
+  const [ghost,man]=await downloadScene(signal=>Promise.all([createPocong(n,signal),createSmoker(n,signal)]))
   const anchor=new Group(), smoke=cigarette(n)
   anchor.name='Gerbong 05 · Pintu masuk'
   smoke.root.rotation.set(.16,-.27,0,'YXZ')
@@ -43,7 +44,7 @@ export async function loadPocong(n) {
   man.root.add(contact())
   anchor.add(ghost.root,man.root)
   anchor.visible=man.pack.visible=false
-  n.scene.add(anchor,man.pack)
+  group.add(anchor,man.pack)
   n.pocong={anchor,ghost,man,smoke}
 }
 

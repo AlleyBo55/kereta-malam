@@ -24,7 +24,12 @@ void clothShade(vec3 N, vec3 V){
   vec3 w=textureGrad(uClN,vec2(g.x*4.3,g.y*.21),dx*vec2(4.3,.21),dy*vec2(4.3,.21)).rgb, f=textureGrad(uClN,vec2(g.y*3.9,g.x*.27)+.37,vec2(dx.y,dx.x)*vec2(3.9,.27),vec2(dy.y,dy.x)*vec2(3.9,.27)).rgb, m=textureGrad(uClN,g*2.3,dx*2.3,dy*2.3).rgb, m2=texture2D(uClN,g*.115).rgb;
   float pill=smoothstep(.80,.97,m.r)*clB.w*smoothstep(.35,.75,m2.b); float we=clB.x>.5&&clB.x<1.5?.35:1.; f=mix(vec3(.5),f,we); vec2 s=vec2(h-hx,h-hy)*clA.y*1.5+(vec2(w.g,f.g)-.5)*clA.z*.9+(m.gb-.5)*(clB.w*.35+.05);
   clN=normalize(N+T*s.x+B*s.y); vec3 up=normalize((viewMatrix*vec4(.0,1.,.0,0.)).xyz+V*.35);
-  clE=1.16+(dot(clN,up)-dot(N,up))*.80+(h-.55)*clA.y*.34+((w.r-.5)+(f.r-.5))*clA.z*(clB.x>2.5?.6:1.)+(m2.r-.5)*.07+pill*.16;
+  // Fade thread contrast into the baked cloth instead of popping at
+  // the 4.5 m detail cutoff. Retain the larger folds at every distance.
+  float detail=1.-smoothstep(2.8,4.5,vViewPosition.z);
+  float yarn=(h-.55)*clA.y*.34+((w.r-.5)+(f.r-.5))*clA.z*(clB.x>2.5?.6:1.);
+  clE=1.+detail*(.085+(dot(clN,up)-dot(N,up))*.76+yarn+(m2.r-.5)*.07+pill*.13);
+  clN=mix(N,clN,detail);
 }`;
 /** hang the cloth on a passenger's material: works on top of whatever the material already does, and only where the mesh says cloth */
 export function clothe(mat, noise) {

@@ -29,36 +29,7 @@
 .thinking #tapeDeck,body:has(#puzzleBox:not([hidden])) #tapeDeck {visibility:hidden}
 .commute.in:not(.finished) #tracking {
   display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;
-  background:linear-gradient(180deg,#04090a85,transparent 17%,transparent 78%,#03070591)
-}
-@media(prefers-reduced-motion:no-preference) {
-  .commute.in:not(.thinking) #record::before {animation:recordLed 2.4s ease-in-out infinite}
-  .commute.in:is([data-tape=rush],[data-tape=slip]) #tapeDeck {
-    animation:deckSlip .45s steps(1) both
-  }
-  .commute.in:not(.thinking):is([data-tape=rush],[data-tape=slip],[data-tape=drift]) #tracking::after {
-    content:"";position:absolute;inset:0 0 auto;height:7vh;
-    background:linear-gradient(transparent 7%,#fbffe30a 80%,#070b0a25 80%,transparent 95%),
-      repeating-linear-gradient(180deg,#f5f4e210 0 1px,transparent 1px 4px);
-    border-bottom:1px solid #e4ead542;animation:trackingSlip .45s linear both
-  }
-  .commute.in:not(.thinking)[data-tape=drift] #tracking::after {animation:trackingDrift 8s linear infinite}
-  .commute.in:not(.thinking)[data-tape=rush] #tracking::after {animation:trackingSlip .68s linear infinite}
-  body:has(#pauseMenu[open]) #tracking::after,body:has(#pauseMenu[open]) #record::before {animation-play-state:paused}
-}
-@keyframes recordLed {0%,100%{opacity:1} 55%{opacity:.52}}
-@keyframes deckSlip {
-  12% {transform:translate(3px,-1px);text-shadow:2px 0 #c76b57b3,-3px 0 #6ecbbec4,0 1px 3px #000}
-  29% {transform:translate(-1px,1px)}
-  51% {transform:none}
-}
-@keyframes trackingSlip {
-  from {transform:translateY(100vh)}
-  to {transform:translateY(-10vh)}
-}
-@keyframes trackingDrift {
-  0% {transform:translateY(-10vh);opacity:.5}
-  44%,100% {transform:translateY(100vh);opacity:.25}
+  background:linear-gradient(180deg,#04090a56,transparent 13%,transparent 83%,#03070573)
 }
 
 /* The actual buttons stay 44px square. Keep their live labels for

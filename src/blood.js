@@ -267,27 +267,48 @@ export const BLOOD_F = `uniform sampler2D uBd;
     float time=uBleed-m.g/m.r;
     float flow=smoothstep(-.012,.013,time);
     float wet=1.-smoothstep(.01,.032,abs(time));
-    return vec2(m.r*flow*(.957+.15*fine.g),wet);
+    return vec2(m.r*flow*(.94+.32*fine.g),wet);
   }
   vec3 krlFresh(vec3 w,vec3 original,vec2 stain,float cloth){
     float ink=clamp(stain.x,0.,1.);
     float shade=smoothstep(.18,.93,ink);
-    vec3 stainRGB=mix(vec3(.181,.008,.006),vec3(.062,.0008,.0014),shade);
-    vec3 X=krlX(w);
-    vec3 colour=original*vec3(.28+.14*cloth,.03,.022)+X*stainRGB;
-    colour+=X*vec3(.18,.012,.009)*stain.y;
+    // Part of the light passes through the film, reflects off the
+    // underlying finish and is absorbed again on its way out.
+    vec3 stainRGB=mix(vec3(.098,.004,.003),vec3(.041,.0011,.0012),shade);
+    vec3 X=krlX(w)*(.16+.84*smoothstep(.0,.16,dot(original,vec3(.3,.59,.11))));
+    vec3 colour=original*exp(-ink*vec3(1.9-.55*cloth,6.4,7.2))+X*stainRGB;
+    // Porous moquette wicks the edge into the fibres. Enamel keeps a
+    // narrow wet catchlight at the moving lower edge of the same stain.
+    float rim=smoothstep(.06,.3,ink)*(1.-smoothstep(.32,.72,ink));
+    colour*=mix(vec3(1.),vec3(.73,.54,.41),rim*(.48+.52*cloth));
+    colour+=X*(vec3(.035,.003,.002)+vec3(.055,.047,.038)*rim*(1.-cloth))*stain.y;
     return mix(original,colour*mix(1.,1.18,cloth),vEv.x*smoothstep(.02,.38,ink));
   }
   // the two rows of tubes and the lamp outside, seen in a surface at p along r; w = how blurred
-  vec3 krlGl(vec3 p, vec3 r, float w){ float l=max(length(r.xy),1e-3), s=0.; vec2 d=r.xy/l; for(int i=0;i<2;i++){ vec2 a=vec2(i==0?-.60:.60,2.13)-p.xy; float t=dot(a,d); if(t>0.){ float e=a.x*d.y-a.y*d.x, q=.022+w*t, z=p.z+r.z*t/l; s+=exp(-e*e/(q*q))*.022/q*smoothstep(9.7,9.4,abs(z)); } }
-    vec3 L=normalize(vec3(sign(r.x)*2.7,2.05,uPass.x)-p); float k=.0016+w*w*1.4; return vec3(15.,14.8,13.8)*s*vLit+vec3(1.,.58,.26)*uPass.y*(.024/k*exp((dot(L,r)-1.)/k)+.7*exp((dot(L,r)-1.)*26.)); }
+  vec3 krlGl(vec3 p, vec3 r, float w){
+    float l=max(length(r.xy),1e-3), s=0.;
+    vec2 d=r.xy/l;
+    for(int i=0;i<2;i++){
+      vec2 a=vec2(i==0?-.57:.57,2.145)-p.xy;
+      float t=dot(a,d);
+      if(t<=0.)continue;
+      float e=a.x*d.y-a.y*d.x, q=.022+max(w,.032)*t/l, z=p.z+r.z*t/l;
+      float row=(z-.03)/1.38;
+      float bank=(1.-smoothstep(.31,.48,abs(fract(row)-.5)))*(1.-smoothstep(9.28,9.66,abs(z)));
+      if(i==1)bank*=1.-.87*(1.-smoothstep(.38,.52,abs(row-2.5)));
+      s+=exp(-e*e/(q*q))*.022/q*bank;
+    }
+    vec3 L=normalize(vec3(sign(r.x)*2.7,2.05,uPass.x)-p);
+    float k=.0016+w*w*1.4;
+    return vec3(5.1,5.3,5.)*s*vLit+vec3(1.,.58,.26)*uPass.y*(.024/k*exp((dot(L,r)-1.)/k)+.7*exp((dot(L,r)-1.)*26.));
+  }
   vec2 krlFl(vec2 q){ float i=clamp(floor((q.y+10.1)*.2),0.,3.); return vec2((16.+((q.y+10.1)*.2-i)*992.)/1024.,1.-(i+.5+clamp(q.x/1.29,-.5,.5))*.25); }
   // which picture is on which pane, 4 more = mirrored, 9 = clean glass
   const float KC[5]=float[5](.86,2.67,3.97,5.68,8.7); const int KP[20]=int[20](0,9,9,7,1, 9,1,9,4,9, 9,0,1,9,2, 3,9,0,2,9);
   float krlPane(vec2 q, float sd, vec2 gx, vec2 gy){ float a=abs(q.x); int j=a<1.72?0:a<3.1?1:a<4.83?2:a<6.8?3:4; int v=KP[j+(q.x>0.?5:0)+(sd>0.?10:0)]; if(v>8) return 0.; float k=float(v&3); vec2 u=vec2((a-KC[j])*(v>3?-1.:1.)/1.02+.5,(q.y-.78)/1.02); if(u.x<.004||u.x>.996||u.y<.004||u.y>.996) return 0.; vec2 o=vec2(mod(k,2.),k<1.5?1.:0.); return textureGrad(uBd,(u+o)*.5,gx/2.04,gy/2.04).b; }
   // light that is left: thin and wet is red, thick is almost black, dry is brown
   vec3 krlTr(float d, float wet){ return exp(-d*mix(vec3(1.25,6.0,6.8),vec3(.95,8.6,9.6),wet)); }
-  vec3 krlSc(float wet){ return mix(vec3(.048,.0078,.0055),vec3(.046,.0016,.0012),wet); }`;
+  vec3 krlSc(float wet){ return mix(vec3(.051,.0069,.0037),vec3(.069,.0018,.0016),wet); }`;
 /** on the floor and what stands on it, after the carriage light has been applied */
 export const BLOOD = `
   #ifdef STANDARD
@@ -303,7 +324,12 @@ export const BLOOD = `
       float wet=smoothstep(.22,.62,t.g+n*.10), d=T*2.3+3.6*T*T; d+=(1.-wet)*.5*smoothstep(.28,.36,T)*smoothstep(.62,.42,T); vec3 e=vec3(0.,1.,0.);
       if(nr>0.&&printInk<.01&&original>splash*.75){ vec2 g=vec2(textureGrad(uBd,krlFl(w.xz+vec2(.005,0.)),gx,gy).r,textureGrad(uBd,krlFl(w.xz+vec2(0.,.005)),gx,gy).r)-original; g=g*2.2*(1.-.55*T)+vec2(n,f)*.05*(1.-smoothstep(.3,.5,T)); e=normalize(vec3(-g.x*nr,1.,-g.y*nr)); }
       const vec3 Y=vec3(.3,.59,.11); vec3 X=krlX(vKrlW), E=vec3(dot(reflectedLight.indirectDiffuse,Y)/max(dot(diffuseColor.rgb,Y),.01)), tr=krlTr(d,wet); vec3 V=inverseTransformDirection(normalize(vViewPosition),viewMatrix), r=reflect(-V,e); r.y=abs(r.y); float F=.032+.968*pow(1.-clamp(dot(e,V),0.,1.),5.); F=min(F,.5); float ro=mix(.20,.009,wet*smoothstep(.10,.36,T)), k=mix(.25,1.,wet)*smoothstep(.07,.32,T);
-      vec3 s=min(krlGl(w,r,ro),vec3(3.))*k;
+      // Rough, drying margins break up the light reflected in a pool.
+      // Retain the floor texture between individual tread blocks.
+      float margin=smoothstep(.025,.17,T)*(1.-smoothstep(.17,.37,T));
+      ro+=.19*margin*(.7+.6*f);
+      tr*=1.-vec3(.26,.42,.47)*margin;
+      vec3 s=min(krlGl(w,r,ro),vec3(3.6))*k*(.9+.14*wet);
       #ifdef USE_ENVMAP
       s+=min(getIBLRadiance(normalize(vViewPosition),normalize((viewMatrix*vec4(e,0.)).xyz),mix(.62,.07,wet)),vec3(.45))*mix(X,vec3(vLit),.2)*k;
       #endif
@@ -311,8 +337,8 @@ export const BLOOD = `
       // The narrow film at the margin is translucent. Fresher soles pick
       // up more of the light moving down the aisle than the settled pools.
       float rim=1.-smoothstep(.18,.72,T);
-      outgoingLight+=vEv.x*X*vec3(.085,.0016,.0024)*c*(.61+.69*rim);
-      outgoingLight+=vec3(.57,.009,.005)*printInk*printInk*X*vEv.x;
+      outgoingLight+=vEv.x*X*vec3(.033,.0009,.0012)*c*(.61+.69*rim);
+      outgoingLight+=vec3(.26,.005,.003)*printInk*printInk*X*vEv.x;
     }
   }
     if(vEv.x>0. && vKrlW.y>.03 && vKrlW.y<2.05 && (abs(vKrlW.x)>.64 || abs(vKrlW.z)>9.64)){
@@ -335,7 +361,9 @@ export const BLOOD_G = `if(vEv.z>0.&&vKrlW.y>.78&&vKrlW.y<1.80){ vec2 q=vKrlW.zy
     vec2 splash=krlSpill(vKrlW,dFdx(vKrlW),dFdy(vKrlW));
     float T=max(pane*1.25,splash.x); if(T>.012){ float n=textureLod(uNk,q*1.7,0.).r-.5, px=max(length(gx),length(gy))*502.; T*=1.+n*.23; float c=smoothstep(.015,.06,T)*vEv.z, d=T*1.8+3.*T*T, wet=smoothstep(.16,.42,T); vec2 g=vec2(0.); if(px<2.5&&pane>splash.x) g=(vec2(krlPane(q+vec2(.003,0.),sd,gx,gy),krlPane(q+vec2(0.,.003),sd,gx,gy))-pane+n*.03)*1.6;
     vec3 e=normalize(vec3(-sd,-g.y,-g.x)), V=normalize(cameraPosition-vKrlW), tr=krlTr(d,.7); if(vRow>.5) V=normalize(vec3(-sd*.3,.1,-sign(vKrlW.z))); vec3 r=reflect(-V,e); r.x=-sd*abs(r.x); float F=.035+.965*pow(1.-clamp(dot(e,V),0.,1.),5.); vec3 X=krlX(vKrlW); float a=c*(1.-exp(-d*4.));
-    vec3 col=mix(vec3(.272,.0125,.0080),vec3(.114,.0036,.0028),smoothstep(.2,2.6,d))*X+krlGl(vKrlW,r,mix(.10,.014,wet))*F*c+tr*vec3(.9,.05,.02)*(1.-exp(-d*3.))*uPass.y*exp(-(vKrlW.z-uPass.x)*(vKrlW.z-uPass.x)*.35)*.16; col+=X*vec3(.17,.014,.012)*splash.y;
+    vec3 col=mix(vec3(.101,.005,.003),vec3(.028,.0012,.001),smoothstep(.2,2.6,d))*X*(.95+.27*n);
+    col+=krlGl(vKrlW,r,mix(.10,.035,wet))*F*c+tr*vec3(.9,.05,.02)*(1.-exp(-d*3.))*uPass.y*exp(-(vKrlW.z-uPass.x)*(vKrlW.z-uPass.x)*.35)*.16;
+    col+=X*vec3(.033,.003,.002)*splash.y;
     gl_FragColor.rgb=mix(gl_FragColor.rgb,col,a); gl_FragColor.a=mix(gl_FragColor.a,1.,a); }
     if(vRow<.5 && vEv.z>.35 && abs(vKrlW.x)<1.44 && abs(q.x)<6.){
       // The missing polygon is the same ring used for the remaining

@@ -102,18 +102,30 @@ export const lightingGLSL=(lamps,small)=>`
   float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   // Baked light is stored as a square root, for finer steps in the shadows.
   vec3 bakedLight(vec3 a,vec3 b){return a*a*range.x*lights+b*b*range.y;}
+  // The plan maps are 64 texels per metre (32 on small screens). Compare
+  // light at the contact to the same bake over an 11 cm area. Use the
+  // ceiling circuit only, so the glow from a laptop stays intact.
+  vec3 planLight(sampler2D ceiling,sampler2D local,vec2 uv){
+    vec3 direct=texture2D(ceiling,uv).rgb;
+    float around=lum(textureLod(ceiling,uv,${small?'1.8':'2.8'}).rgb);
+    float contact=smoothstep(.03,.33,(around-lum(direct))/max(.12,around));
+    vec3 spill=texture2D(local,uv).rgb;
+    return direct*direct*range.x*lights*(1.-.32*contact)+spill*spill*range.y;
+  }
   vec3 boxed(vec3 P,vec3 R,vec3 C){
     vec3 a=(vec3(5.94,3.48,11.33)-P)/R,b=(vec3(-5.98,0.,-7.64)-P)/R,m=max(a,b);
     return P+R*max(.05,min(m.x,min(m.y,m.z)))-C;
   }
   // Three captures along the aisle, blended by distance.
   vec3 room(vec3 P,vec3 R,float lod){
+    if(probed==0.)return vec3(0.);
     R+=vec3(1e-5);
     float t=P.z;
-    vec3 a=textureLod(probe1,boxed(P,R,vec3(0.,1.45,1.4)),lod).rgb;
-    if(t>1.4) a=mix(a,textureLod(probe0,boxed(P,R,vec3(0.,1.45,7.4)),lod).rgb,smoothstep(2.4,6.4,t));
-    else a=mix(a,textureLod(probe2,boxed(P,R,vec3(0.,1.45,-4.6)),lod).rgb,1.-smoothstep(-3.6,.4,t));
-    return a*probed*mix(.4,1.,lights);
+    vec3 a=vec3(0.);
+    if(t>-3.6 && t<6.4) a=textureLod(probe1,boxed(P,R,vec3(0.,1.45,1.4)),lod).rgb;
+    if(t>2.4) a=mix(a,textureLod(probe0,boxed(P,R,vec3(0.,1.45,7.4)),lod).rgb,smoothstep(2.4,6.4,t));
+    if(t<.4) a=mix(a,textureLod(probe2,boxed(P,R,vec3(0.,1.45,-4.6)),lod).rgb,1.-smoothstep(-3.6,.4,t));
+    return a*mix(.4,1.,lights);
   }
   vec2 envTerm(float rough,float nv){
     vec4 r=rough*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);
@@ -149,11 +161,14 @@ export const lightingGLSL=(lamps,small)=>`
       if(nl<=0.)continue;
       vec3 H=normalize(L+V);
       float nh=clamp(dot(N,H),0.,1.),vh=clamp(dot(V,H),0.,1.);
-      float wide=clamp(a+lampAt[i].w*.5/d,0.,1.),q=nh*nh*(a*a-1.)+1.;
-      float D=a*a/(3.1416*q*q)*(a*a/(wide*wide));
+      // Spread a tube's energy along its projected length. Treating its
+      // whole length as a bulb burned white stripes into the oak and metal.
+      float wide=min(1.,a+lampAt[i].w*.5/d),q=nh*nh*(a*a-1.)+1.;
+      float along=min(1.,wide+span*(1.-ra*ra)*.5/d);
+      float D=a*a/(3.1416*q*q)*(a*a/(wide*along));
       float k=a*.5,G=1./((nv*(1.-k)+k)*(nl*(1.-k)+k)*4.);
       vec3 F=F0+(1.-F0)*pow(1.-vh,5.);
-      spec+=F*min(D*G*nl,40.)*lampTone[i]*mix(.35,1.,lights)*open*smoothstep(100.,25.,d2)/d2;
+      spec+=F*min(D*G*nl,40.)*lampTone[i]*mix(.35,1.,lights)*open*(1.-smoothstep(25.,100.,d2))/d2;
     }
     #endif
     return spec;
@@ -230,7 +245,7 @@ export function surfaceMaterial(shared,lamps,small,fixed,net) {
         // Desktops read a finer light map drawn in plan.
         if(n.y>.9&&P.y>.742&&P.y<.7535){
           vec2 q=vec2((P.x+6.)/12.,(P.z+7.65)/19.);
-          E=bakedLight(texture2D(deskA,q).rgb,texture2D(deskB,q).rgb);
+          E=planLight(deskA,deskB,q);
         }
         float far=smoothstep(2.,7.,distance(eye,P));
         if(pattern==1){
@@ -238,7 +253,7 @@ export function surfaceMaterial(shared,lamps,small,fixed,net) {
           vec2 q=vec2(G.y/.6,G.x/2.4);
           vec3 cut=relief(q,0.);
           base*=mix(vec3(1.),ratio(q,0.),.82);
-          rough=clamp(.30+.55*(cut.b-.30),.24,.8);
+          rough=clamp(.36+.68*(cut.b-.30),.28,.8);
           n=tilt(n,P,G,.45*vec2(.25*cut.g,cut.r));
         } else if(pattern==2||pattern==3){
           float at=pattern==2?6.:2.;
@@ -247,8 +262,8 @@ export function surfaceMaterial(shared,lamps,small,fixed,net) {
           base*=ratio(q,at)*(.90+.20*texture2D(noise,G*1.7).r);
           n=tilt(n,P,G,2.2*yarn.rg+.10*(texture2D(noise,G*2.6).ba-.5));
           // Loose fibres catch light at the outline.
-          float edge=pow(1.-clamp(dot(n,V),0.,1.),3.);
-          E*=1.+.60*edge;
+          float edge=1.-clamp(dot(n,V),0.,1.);
+          E*=1.+.85*edge*edge*edge;
         } else if(pattern==12){
           // Birch plywood on edge: long grain and end grain by turns.
           float y=P.y/.0028+.15*texture2D(noise,G*vec2(1.3,.2)).r,w=fwidth(y),q=fract(y*.5);
@@ -300,8 +315,11 @@ export function surfaceMaterial(shared,lamps,small,fixed,net) {
         // Where the surface turns within one pixel, spread its highlight.
         vec3 turns=fwidth(n);
         rough=clamp(sqrt(rough*rough+min(.30,.55*dot(turns,turns))),.04,1.);
-        vec3 F0=mix(vec3(pattern==2||pattern==3?.02:.04),base,metal);
-        vec3 rgb=base*(1.-metal)*E+gleam(P,n,V,F0,rough,E);
+        // Woven surfaces scatter light too broadly to resolve a lamp or
+        // a cubemap. Use the baked irradiance under the fibre sheen.
+        vec3 rgb=base*(1.-metal)*E;
+        if(pattern==2||pattern==3)rgb+=.012*E;
+        else rgb+=gleam(P,n,V,mix(vec3(.04),base,metal),rough,E);
         // Polished edges thinner than a pixel would break into bright dots.
         if(clip>0.)rgb*=min(1.,1.5/max(.001,max(rgb.r,max(rgb.g,rgb.b))));
         gl_FragColor=vec4(rgb,distance(eye,P));
@@ -364,7 +382,11 @@ export function displayMaterial(shared,map,lamps,small) {
       void main(){
         vec3 n=normalize(N),V=normalize(eye-P);
         float face=clamp(dot(n,V),0.,1.);
-        vec3 rgb=texture2D(map,U).rgb*vec3(.92,.96,1.)*1.05*mix(.62,1.,smoothstep(0.,.55,face));
+        // Keep the panel's white point below the overhead fluorescents so
+        // text on a light editor stays readable next to the dark monitors.
+        vec3 panel=texture2D(map,U).rgb;
+        float white=1.05-.26*smoothstep(.34,.98,lum(panel));
+        vec3 rgb=panel*vec3(.94,.97,1.)*white*mix(.62,1.,smoothstep(0.,.55,face));
         rgb+=vec3(.0035,.004,.0045)+room(P,reflect(-V,n),2.6)*(.018+.5*pow(1.-face,5.));
         gl_FragColor=vec4(rgb,distance(eye,P));
         #include <tonemapping_fragment>
@@ -401,7 +423,9 @@ export function glassMaterial(shared,{rain=false,small=false}={}) {
         float f=.04+.96*pow(1.-clamp(dot(n,V),0.,1.),5.);
         f=2.*f/(1.+f);
         vec3 seen=room(P,reflect(-V,n),.6);
-        float a=.045, haze=.004*texture2D(noise,q*.9).r;
+        // Preserve transmitted light head-on. Reflections replace it as
+        // the view turns shallow, including on the interior meeting walls.
+        float a=.018+.96*f, haze=.004*texture2D(noise,q*.9).r;
         vec3 rgb=seen*f+haze;
         #ifdef RAIN
         // Beads cling in cells of a loose grid, each a tiny upside-down lens.
@@ -412,9 +436,8 @@ export function glassMaterial(shared,{rain=false,small=false}={}) {
           d.x*=1.25;
           float r=.13+.21*h.x, m=smoothstep(r,r*.72,length(d))*step(.46,h.y)*(1.-smoothstep(4.,9.,distance(eye,P)));
           rgb+=m*(vec3(.030,.042,.062)*smoothstep(-r,r,-d.y)+vec3(.20,.17,.13)*smoothstep(.55*r,0.,length(d+vec2(.3,-.45)*r)));
-          a=mix(a,.62,m);
+          a=mix(a,max(a,.62),m);
         }
-        a=max(a,f*.8);
         #endif
         gl_FragColor=vec4(rgb,a);
         #include <tonemapping_fragment>
@@ -441,7 +464,7 @@ export function floorMaterial(shared,lamps,small) {
       vec2 hash(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
       void main(){
         vec2 p=P.xz,uv=vec2((p.x+6.)/12.,(p.y+7.65)/19.);
-        vec3 E=bakedLight(texture2D(floorA,uv).rgb,texture2D(floorB,uv).rgb);
+        vec3 E=planLight(floorA,floorB,uv);
         vec3 V=normalize(eye-P),n=vec3(0.,1.,0.),base;
         float d=distance(eye,P),rough=1.,F=.02;
         vec2 bump=vec2(0.);
@@ -486,17 +509,26 @@ export function floorMaterial(shared,lamps,small) {
           // Trodden flat in places, and never quite clean.
           base*=(.86+.28*texture2D(noise,p*.6).r)*(1.+.16*(texture2D(noise,p*2.3).r-.5));
           // Darker along the way everybody walks.
-          base*=1.-.16*smoothstep(1.1,.2,abs(p.x)+.5*(texture2D(noise,p*.23).r-.5));
-          base*=1.-.38*smoothstep(.4915,.4995,max(abs(c.x),abs(c.y)));
+          float worn=1.-smoothstep(.2,1.1,abs(p.x)+.5*(texture2D(noise,p*.23).r-.5));
+          base*=1.-.16*worn;
+          // Keep the tile joints from sparkling as the camera moves.
+          vec2 pixel=max(abs(gx)+abs(gy),vec2(.007));
+          if(turned<.5)pixel=pixel.yx;
+          vec2 seam=(1.-smoothstep(vec2(0.),pixel,.5-abs(c)))*(.007/pixel);
+          base*=1.-.40*max(seam.x,seam.y);
           bump=2.4*(lift.rg-.5);
           if(turned<.5)bump=bump.yx;
           if(rug>-.05)E*=.6+.4*smoothstep(0.,.05,-rug);
           if(pantry>-.03){base=vec3(.30);rough=.38;F=.5;}
         }
-        // Loose fibres catch the light at a shallow angle.
-        if(rough>.9)E*=1.+.5*pow(1.-V.y,3.);
         n=normalize(vec3(-bump.x,1.,-bump.y));
-        vec3 rgb=base*E+gleam(P,n,V,vec3(F),rough,E);
+        vec3 rgb;
+        if(rough>.9){
+          // Grazing light silvers raised loops. Skip all eight lamp tests
+          // and reflection probes over the carpet and lounge rug.
+          float edge=1.-clamp(dot(n,V),0.,1.);
+          rgb=(base+.014+(.025+.28*base)*edge*edge*edge)*E;
+        } else rgb=base*E+gleam(P,n,V,vec3(F),rough,E);
         gl_FragColor=vec4(rgb,d);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

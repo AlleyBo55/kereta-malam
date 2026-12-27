@@ -6,6 +6,9 @@ export class Train {
   constructor(view, ride, small, still) {
     this.view = view; this.ride = ride; this.still = still; this.k = 4; this.D = small ? 2 : 3; this.K = this.D + 2; this.M = Array.from({ length: this.K }, () => new M4()); this.car = new Int16Array(this.K).fill(-1); this.n = 1; this.key = '';
     this.inst = new THREE.InstancedBufferAttribute(new Float32Array(16 * this.K), 16); this.inst.setUsage(THREE.DynamicDrawUsage); this.row = new THREE.InstancedBufferAttribute(new Float32Array(this.K).map((_, i) => i), 1);
+    // Only the far portal can reveal a second neighbouring carriage.
+    this.farDoor=[-1,1].map(e=>new THREE.Box3(
+      new V3(-.67,-.12,e*(END+PITCH)-.4),new V3(.67,2.2,e*(END+PITCH)+.4)))
     this.occ = new THREE.DataTexture(new Uint8Array(W * H * this.K).fill(255), W, H * this.K, THREE.RedFormat); this.occ.unpackAlignment = 1; this.occ.magFilter = this.occ.minFilter = THREE.LinearFilter; this.occ.needsUpdate = true; this.meshes = []; this.plans = {}; this.box = [-1, 1].map(e => new THREE.Box3(new V3(-.52, 0, e > 0 ? 9.6 : -10.5), new V3(.52, 2.05, e > 0 ? 10.5 : -9.6))); this.move()
   }
   move() { this.ride.off = (4.5 - this.k) * PITCH }
@@ -30,12 +33,48 @@ export class Train {
   joint(k, e, t, out) { let d = this.head(k) - this.head(k + e); d = THREE.MathUtils.clamp(Math.atan2(Math.sin(d), Math.cos(d)), -.045, .045); this.bend = d; return out.makeTranslation(0, 0, e * PITCH / 2).multiply(A.makeRotationY(d)).multiply(A.makeRotationZ(this.roll(k + e, t) - this.roll(k, t))).multiply(A.makeTranslation(0, 0, e * PITCH / 2)) }
   /** step into the next car when the middle of the gangway is passed */
   cross(me, t) { const e = me.z < -PITCH / 2 ? -1 : me.z > PITCH / 2 ? 1 : 0; if (!e || !this.loop && (this.k + e < 0 || this.k + e >= CARS)) return false; this.joint(this.k, e, t, B).invert(); v.set(me.x, 0, me.z).applyMatrix4(B); me.x = v.x; me.z = v.z; me.yaw -= this.bend; me.ty -= this.bend; this.k += e; this.onCross?.(e); this.move(); this.seat(); this.key = ''; return true }
-  update(t, cam, fr, frame) {
-    if (this.exterior) this.exterior.visible = cam.position.x > 1.49;
-    const z = cam.getWorldDirection(v).z, cz = cam.position.z, see = this.box.map(b => fr.intersectsBox(b)); this.M[0].identity(); this.car[0] = this.k; let n = 1; const last = [this.k, 0];
-    for (const e of [-1, 1]) { if (!see[e > 0 ? 1 : 0]) continue; const deep = z * e > -.2 ? this.D : 1; let q = 0, k = this.k; for (let i = 0; i < deep && n < this.K; i++) { if (!this.loop && (k + e < 0 || k + e >= CARS)) break; this.joint(k, e, t, B); this.M[n].copy(this.M[q]).multiply(B); q = n; k += e; this.car[n++] = k; if (deep > 1) { last[0] = q; last[1] = e } } }
-    this.n = n; for (let i = 0; i < n; i++) this.M[i].toArray(this.inst.array, i * 16); this.inst.needsUpdate = true; for (const m of this.meshes) m.count = n;
-    const key = this.car.slice(0, n).join(); if (key !== this.key) { this.key = key; this.fill() } const S = this.straps; for (const m of S.far) { m.count = (n - 1) * S.n; m.visible = n > 1; if (n > 1) { for (let i = 1; i < n; i++) for (let j = 0; j < S.n; j++) B.multiplyMatrices(this.M[i], S.base[j]).toArray(m.instanceMatrix.array, ((i - 1) * S.n + j) * 16); m.instanceMatrix.needsUpdate = true } }
+  update(t, cam, fr, level='high') {
+    const outside=cam.position.x>1.49
+    if (this.exterior) this.exterior.visible=outside
+    this.M[0].identity()
+    this.car[0]=this.k
+    let n=1, tail=0, end=0
+    for(let side=0;side<2;side++){
+      if(!fr.intersectsBox(this.box[side])) continue
+      const e=side*2-1
+      // Keep the car next door intact, including its gangway. Beyond it
+      // the only view is through a second narrow door, over 20 m away.
+      const deep=!this.loop || outside ? this.D :
+        level!=='low' && fr.intersectsBox(this.farDoor[side]) ? 2 : 1
+      let q=0,k=this.k
+      for(let i=0;i<deep && n<this.K;i++){
+        if(!this.loop && (k+e<0 || k+e>=CARS))break
+        this.joint(k,e,t,B)
+        this.M[n].copy(this.M[q]).multiply(B)
+        q=n
+        k+=e
+        this.car[n++]=k
+      }
+      if(q && (!tail || deep>1)){tail=q;end=e}
+    }
+    const last=[tail,end]
+    this.n=n
+    for(let i=0;i<n;i++)this.M[i].toArray(this.inst.array,i*16)
+    this.inst.needsUpdate=true
+    const fine=this.loop && !outside ? Math.min(n,2) : n
+    for(const m of this.meshes)m.count=FINE.has(m.name)?fine:n
+    const key=this.car.slice(0,n).join()
+    if(key!==this.key){this.key=key;this.fill()}
+    // Strap and ring meshes share the transforms. At the second portal
+    // a handle is subpixel and entirely above the normal eye line.
+    const S=this.straps, count=(fine-1)*S.n
+    for(const m of S.far){m.count=count;m.visible=count>0}
+    if(count){
+      const matrices=S.far[0].instanceMatrix
+      for(let i=1;i<fine;i++)for(let j=0;j<S.n;j++)
+        B.multiplyMatrices(this.M[i],S.base[j]).toArray(matrices.array,((i-1)*S.n+j)*16)
+      matrices.needsUpdate=true
+    }
     // closed cab door at both ends of the train, and the far end of what is drawn
     for (const [i, e] of [[0, -1], [1, 1]]) { const g = this.leaf[i], c = e < 0 ? 0 : CARS - 1; let q = -1; for (let j = 0; j < n; j++) if (!this.loop && this.car[j] === c) q = j; g.visible = q >= 0; if (q >= 0) { g.matrix.copy(this.M[q]); g.matrixWorldNeedsUpdate = true } }
     { const [q, e] = last, k = this.car[q]; this.cap.visible = !!e && q > 0 && (this.loop || k + e >= 0 && k + e < CARS); if (this.cap.visible) { this.cap.matrix.copy(this.M[q]).multiply(A.makeTranslation(0, .96, e * 10.03)); this.cap.matrixWorldNeedsUpdate = true } }
@@ -61,6 +100,7 @@ export class Train {
   }
   add(scene, geo, mat, order = 0) { const o = new THREE.InstancedMesh(geo, mat, this.K); o.instanceMatrix = this.inst; geo.setAttribute('aCar', this.row); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.count = 1; scene.add(o); this.meshes.push(o); return o }
 }
+const FINE=new Set(['chrome','mesh','fittings','led','acrylic','blind'])
 const A = new M4(), B = new M4(), v = new V3(), u = new V3(), w = new V3(), sph = new THREE.Sphere();
 // The full bake has black shoe silhouettes at the old seat coordinates.
 // Blend it in only above floor level. The soles use their own fitted contacts.

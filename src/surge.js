@@ -64,10 +64,6 @@ export function surge(n,dt) {
   const eye=(n.me.eye ?? 1.52)-(n.calm && down ? .30 : 0)
   const lift=clamp(eye-n.dr.level-.11,0,low?.115:.37)
   a.u.set(a.z,a.dir,lift*power,(low?.39:1)*power)
-  if (!n.calm && power>0) {
-    // One broad sweep on the steel. No flashing, camera shake or movement.
-    n.ctx.pass.value.set(a.z,.48*power)
-  }
   for(const b of n.dr.water.bits) {
     const d=(b.z-a.z)*a.dir+.19*b.x*b.x
     if (Math.abs(d)>1.28) continue

@@ -18,6 +18,8 @@ export { CHAT }
 // Silence after each CHAT take, in seconds. Give the typing, footsteps
 // and the moving chair room to register before a reply.
 const replyPause = [.18,.34,.26,.36,.30,.21,.44,.29,.56,.28,.38,.50,.24]
+// A retry clears transient camera effects but can retain the wake-up flag.
+const sinceShock = n => n.age - (n.shock?.start ?? 0)
 function set(id,line) {
   const el = $(id)
   if (el.textContent !== line) el.textContent = line
@@ -39,7 +41,6 @@ export class Story {
     this.ask = $('ask')
     this.readout = $('message')
     this.dialogue = new Thoughts(this)
-    $('packet').querySelector('img').src=url('indomie.webp')
     $('interact').onclick=()=>this.interact()
     $('action').onclick = () => this.use()
     $('turn').onclick = () => this.turn()
@@ -91,13 +92,13 @@ export class Story {
     this.until = this.time + Math.max(duration,spoken+.08)
     this.readout.hidden = false
   }
-  chat() {
+  chat(captionsOnly=false) {
     const turn=this.index++
     const [,from,line,spoken]=CHAT[turn]
     const cue=spoken ? null : 'phone'+turn
     const duration=spoken ? callLength(spoken) : sceneCues[cue][2]
-    this.tell(from,line,duration+replyPause[turn],spoken || phoneText[turn],cue)
-    if (spoken) this.n.snd.sister(spoken)
+    this.tell(from,line,duration+replyPause[turn],spoken || phoneText[turn],captionsOnly ? null : cue)
+    if (spoken && !captionsOnly) this.n.snd.sister(spoken)
     if (this.index === 9) {
       this.n.snd.step(2)
       this.n.snd.stalk(4,1)
@@ -120,7 +121,7 @@ export class Story {
   get canOffer() {
     const n=this.n
     return n.kind==='shadow' && n.gift.collected && !n.gift.given && !n.gift.kept &&
-      n.revealed && n.walker && n.age-n.shock.start>.93 &&
+      n.revealed && n.walker && sinceShock(n)>.93 &&
       Math.hypot(n.me.x-n.walker.side,n.me.z-n.walker.z)<3.15
   }
   get canAsk() { return canAsk(this.n) }
@@ -300,11 +301,25 @@ export class Story {
     if(action.dataset.encounter!==encounter)action.dataset.encounter=encounter
     const found=n.kind==='flood' && n.age-gift.foundAt>=0 && n.age-gift.foundAt<1.7
     badge.hidden=!gift.collected || gift.given || n.cleared>=3 || n.cutAt!=null && !n.revealed
+    if(!badge.hidden && !this.packetIcon){
+      // The packet's TextureLoader image is decoded before the first pickup.
+      // Reuse it for the badge, including the standalone data-URI build.
+      const img=n.packet?.material?.map?.image, slot=badge.querySelector('img')
+      if(img?.tagName==='IMG'){
+        img.alt=''
+        slot.replaceWith(img)
+      }else slot.src=url('indomie.webp')
+      this.packetIcon=true
+    }
     const mode=found?'found':''
     if(badge.className!==mode) badge.className=mode
     let target=lead
     let cue=n.complete ? 'Wait for the doors to open at Sudimara.' : faceDoor || go
-    if (!n.cleared && !n.preview && n.kind==='quiet') {
+    if (n.entranceBlocked) {
+      target='You’re at the entrance'
+      cue=facing<-.42 ? (this.touch?'Tap Turn, then push the stick up.':'Press Space to turn, then hold W.') :
+        facing>.42 ? walk+' to walk down the aisle.' : 'Look down the aisle toward the far door.'
+    } else if (!n.cleared && !n.preview && n.kind==='quiet') {
       target='Walk to the far door'
       cue=faceDoor || (n.woke?'The seats are empty. Keep going straight.':walk+' to walk. Remember who’s here.')
     } else if (n.kind==='flood') {
@@ -379,7 +394,7 @@ export class Story {
     // takes over. The blink itself can still happen while Kai is speaking.
     const speaking=!this.readout.hidden && (this.speaker===sister || this.speaker==='Kai' || !!n.sceneLine)
     if (n.kind==='quiet') {
-      if(!n.cleared && n.woke && !speaking && n.age-n.shock.start>.68 && moment('empty')) return true
+      if(!n.cleared && n.woke && !speaking && sinceShock(n)>.68 && moment('empty')) return true
     } else if(n.kind==='flood') {
       if(!n.fracture?.broken) {
         if(n.fracture?.hit) moment('crack',false,1.85)
@@ -390,7 +405,7 @@ export class Story {
       if(n.surge?.caught && n.dr.level>1.02 && !speaking && moment('swim',false,3.1)) return true
       if(!g.collected || !this.seen.has('swim')) return true
     } else if(n.kind==='shadow') {
-      if(!n.revealed || n.cut || n.age-n.shock.start<.93) return true
+      if(!n.revealed || n.cut || sinceShock(n)<.93) return true
       if(!g.kept && !g.given && !speaking && moment('shadow')) return true
       if(!g.kept && !g.given && this.readout.hidden && this.asked!==n.round) {
         this.asked=n.round
@@ -462,8 +477,22 @@ export class Story {
       }
     }
     if(n.puzzle || n.home) $('packet').hidden=$('interact').hidden=true
+    const openingFile=n.puzzle?.id==='javascript' && this.panel.p !== n.puzzle && !n.preview
+    // WebKit can leave the audio clock frozen even after the game resumes.
+    // Only count active game time. Keep the subtitles in order if the PA
+    // or a phone line stalls, without imposing a timeout on healthy speech.
+    if (openingFile && n.snd.ok) {
+      const now=n.snd.now()
+      const wait=this.fileWait ??= {time:this.time, audio:now}
+      if (!wait.stalled && this.time-wait.time > now-wait.audio+1.5) {
+        wait.stalled=true
+        n.snd.hushVoice()
+        sceneVoice(n,null)
+      }
+    }
+    const captionsOnly=openingFile && this.fileWait?.stalled
     const calling=!this.out && !this.readout.hidden && (this.speaker===sister || this.speaker==='Kai')
-    if (calling && n.snd.ok && n.snd.mix.voice) {
+    if (calling && !captionsOnly && n.snd.ok && n.snd.mix.voice) {
       // A late first decode moves the reply with the actual last syllable.
       const line=n.sceneLine
       const end=this.speaker===sister ? n.snd.call && n.snd.callUntil :
@@ -477,9 +506,9 @@ export class Story {
     }
     if(n.officeExit) return this.officeDoor(dt)
     if (n.home) return this.arrival(dt)
-    if (n.puzzle?.id==='javascript' && this.panel.p !== n.puzzle && !n.preview) {
+    if (openingFile) {
       // Let the request and reply finish in order, including fast runs.
-      if(this.index<=6 && this.time>=this.until && !n.snd.paBusy) this.chat()
+      if(this.index<=6 && this.time>=this.until && (captionsOnly || !n.snd.paBusy)) this.chat(captionsOnly)
       if(this.index<=6 || this.time < this.until) {
         // Confirm the crossing during the call before the puzzle appears.
         $('punch').hidden=$('routeCue').hidden=false

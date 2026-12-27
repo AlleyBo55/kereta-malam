@@ -53,5 +53,4 @@ export function footprints(n,dt) {
       n.snd.play('palm',{g:.46,pan:-.79,rev:.17,must:true})
     }
   }
-  if(!n.calm) n.ctx.pass.value.set(n.entry*(.48+i*spacing-10.05), .55*(1-MathUtils.smoothstep(beat,h.count,h.count+2)))
 }

@@ -20,16 +20,46 @@ export function skin(b, m, J, pic, ctx, F) {
   let face; for (const o of C.values()) if (!face || o.l > face.l) face = o; const fc = pic ? face.c.map(v => v / face.n) : [.03, .010, .005], rg = c => Math.log((c[0] + 1e-6) / (c[1] + 1e-6) / (fc[0] / fc[1])), gb = c => Math.log((c[1] + 1e-6) / (c[2] + 1e-6) / (fc[1] / fc[2]));
   for (const o of C.values()) { const a = rg(o.c), d = gb(o.c); o.s = o === face ? 2 : !pic ? +(o.h > o.n * .5) : +(o.h > o.n * .5 ? Math.abs(a) < .52 && d > -.5 && d < .35 : o.a + o.h > o.n * .6 && Math.abs(a) < .32 && d > -.06 && d < .32) } for (let i = 0; i < n; i++) A[i] = C.get(f(i)).s;
   const at = new THREE.BufferAttribute(A, 1); for (const l of b.lods) l.setAttribute('aSk', at);
+  // Turning the seated rigs exposes the sawtooth cut at the bottom of
+  // the neck above the top button. Tuck the edge of the neck
+  // behind the shirt in bind space. The LODs share this position buffer.
+  if (!m.stand && /^(sit_cross|sit_lap|sit_phone_one)$/.test(m.pose)) {
+    const P=g.attributes.position, v=new V3(), neck=J[ix('neck_01')]
+    const scale=b.S.elements[0], smooth=THREE.MathUtils.smoothstep
+    const open=m.pose==='sit_cross'
+    for(let i=0;i<n;i++) {
+      if(A[i]!==2)continue
+      v.fromBufferAttribute(P,i).applyMatrix4(b.S)
+      const tuck=smooth(neck.y-v.y,open?-.009:.004,.044)*(1.-smooth(Math.abs(v.x),.051,.085))*
+                 smooth(v.z-neck.z,.022,.055)
+      if(tuck>0){
+        P.setX(i,P.getX(i)+tuck*v.x*(open?.22:.105)/scale)
+        P.setY(i,P.getY(i)-tuck*(open?.026:.015)/scale)
+        P.setZ(i,P.getZ(i)-tuck*.002/scale)
+      }
+    }
+  }
   // face coordinates: middle between the eyes, one unit = the distance between them; x to the side, y up, z out of the face
   const L = J[ix('eye_l')], R = J[ix('eye_r')], ipd = L.distanceTo(R), E = L.clone().add(R).multiplyScalar(.5), fw = new V3(...m.face[0]).normalize(), la = L.clone().sub(R).normalize(), up = fw.clone().cross(la).normalize(), M = new THREE.Matrix4().makeBasis(la, up, fw).setPosition(E).invert(); M.premultiply(new THREE.Matrix4().makeScale(1 / ipd, 1 / ipd, 1 / ipd)).multiply(b.S);
   const s = face.L.sort((a, b) => a - b), lum = s.length ? s[s.length * .7 | 0] : .016;
   const groom = m.hair.find(h => /^Hair/.test(h.atlas))
   return { uHk: ctx.hk, uRootTint: { value: new THREE.Color(...(groom?.color || [0,0,0])) }, uWindowPass: ctx.pass, uPhone: { value: new THREE.Vector4(0, 0, 0, 0) }, uHd: { value: M }, uGz: { value: new THREE.Vector4(0, 0, 0, 0) }, uSc: { value: new THREE.Vector4(fc[0] / Lm(fc), fc[1] / Lm(fc), fc[2] / Lm(fc), Math.max(lum, .004)) }, uPore: { value: pores() }, uEr: { value: new THREE.Vector2(ipd / .0121, m.hair.some(h => /^Hair/.test(h.atlas)) ? 1 : 0) } }
 }
-export const VP = 'attribute float aSk; varying float vSk; varying vec3 vFc; uniform mat4 uHd;\n', VM = 'vSk=aSk; vFc=(uHd*vec4(position,1.)).xyz;\n';
+export const VP = 'attribute float aSk; varying float vSk; varying vec3 vFc,vOptic; uniform mat4 uHd;\n'
+// Express the camera ray in the rotating eyeball frame. Each passenger's
+// head has a different pitch in the source rig, even in its neutral pose.
+export const VM = `
+  vSk=aSk;
+  vFc=(uHd*vec4(position,1.)).xyz;
+  vOptic=vec3(0.,0.,1.);
+  if(skinIndex.x>51.5 && skinIndex.x<53.5){
+    vec3 sight=-(modelViewMatrix*vec4(transformed,1.)).xyz;
+    vOptic=normalize(mat3(uHd)*transpose(mat3(modelViewMatrix)*mat3(skinMatrix))*sight);
+  }
+`
 /** the two rows of tubes, met where the mirrored line of sight passes closest */
 const TUBES = `vec3 krlTb(int i,vec3 p,vec3 r){ vec3 a=vec3((i==0?-.57:.57)-p.x,2.13-p.y,0.); return a+vec3(0.,0.,clamp(dot(r,a)*r.z/max(1.-r.z*r.z,.03),-3.,3.)); }\n`;
-export const FP = `varying float vSk; varying vec3 vFc; uniform vec4 uGz, uSc, uPhone; uniform vec2 uEr, uWindowPass; uniform vec3 uRootTint; uniform float uHk; uniform sampler2D uPore;\n${TUBES}
+export const FP = `varying float vSk; varying vec3 vFc,vOptic; uniform vec4 uGz, uSc, uPhone; uniform vec2 uEr, uWindowPass; uniform vec3 uRootTint; uniform float uHk; uniform sampler2D uPore;\n${TUBES}
 float skE(vec2 p,vec2 c,vec2 r){ p=(p-c)/r; return exp(-dot(p,p)); }
 vec3 skBump(vec3 N,vec2 d,vec2 st){ vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition); vec2 s=dFdx(st),t=dFdy(st); vec3 bp=cross(b,N),ap=cross(N,a), T=bp*s.x+ap*t.x, B=bp*s.y+ap*t.y; float q=max(dot(T,T),dot(B,B)); return q>0.?normalize(N+(T*d.x+B*d.y)*inversesqrt(q)):N; }
 `;
@@ -45,8 +75,10 @@ const LIGHT = `
     if(pass>.001) {
       vec3 l=normalize(vec3(sign(skW.x)*2.8-skW.x,1.62-skW.y,dz));
       float nl=max(dot(wn,l),0.), edge=1.-clamp(dot(normal,skV),0.,1.);
-      float band=smoothstep(.45,.99,skW.y)*(.10+.74*nl+.32*edge*edge);
-      outgoingLight+=pass*band*vec3(1.,.55,.23)*(.006+em*.62);
+      float band=smoothstep(.45,.99,skW.y)*(.08+.74*nl+.32*edge*edge);
+      // Warm light scatters just beyond the terminator on bare skin.
+      float scatter=skM*(1.-vEye)*max(0.,1.-abs(dot(wn,l)));
+      outgoingLight+=pass*band*vec3(1.,.55,.23)*(.006+em*(.62+vec3(.23,.08,.03)*scatter));
     }
     if(uPhone.w>0.) {
       vec3 d=uPhone.xyz-skW;
@@ -118,16 +150,41 @@ export const skinF = f => f.replace('#include <opaque_fragment>', LIGHT)
     skO=clamp(.16+skZ.x*.95+skZ.y*.18+(skLo.r-.5)*.8,0.,1.); normal=skBump(skN0,d*mix(1.,.6,skO),su); }`)
   .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   vec3 skV=normalize(vViewPosition), skW=cameraPosition-vViewPosition*mat3(viewMatrix); float skI=0.; const vec3 skY=vec3(.3,.59,.11);
-  if(vEye>.5){ vec3 e=vec3((abs(vFc.x)-.5),vFc.y,vFc.z)*uEr.x; vec3 c=texture2D(emissiveMap,vEmissiveMapUv).rgb; float rr=length(e.xy), sd=sign(vFc.x), cx=e.x+e.z*sin(uGz.x)*sd, hy=e.y*cos(uGz.y)-e.z*sin(uGz.y); float fro=step(0.,e.z);
-    // light where the eye is: taken from the skin's own level, because the baked white is far too clean
-    float li=uSc.w*2.5, an=atan(e.y,e.x); vec3 n1=texture2D(uNoise,vec2(an*.31,rr*.08)+sd*.2).rgb, n2=texture2D(uNoise,vec2(cx*.10+n1.r*.02,hy*.16)+sd*.31).rgb;
-    float ves=smoothstep(.62,.80,n2.r*.6+n2.g*.4)*smoothstep(.45,1.,abs(cx)+.15); vec3 scl=vec3(1.02,.86,.70)*li; scl=mix(scl,li*vec3(.95,.52,.40),clamp(.16+smoothstep(.50,1.02,abs(cx))*.60+ves*.35,0.,.85));
-    float ir=.505, pu=mix(.17,.33,uGz.w); vec3 fib=mix(vec3(.085,.036,.016),vec3(.19,.088,.036),n1.g*.75+.25*smoothstep(ir,pu,rr))*li*1.25; fib*=1.+1.1*smoothstep(.05,-.40,e.y)*smoothstep(pu,ir*.8,rr); fib*=mix(1.,.22,smoothstep(ir*.74,ir,rr)); fib*=smoothstep(pu-.02,pu+.03,rr);
-    vec3 col=mix(fib,scl,smoothstep(ir-.035,ir+.05,rr)*1.); if(fro<.5) col=scl*.4;
-    // the upper lid and its lashes keep the top of the eye in shadow; the corners sink in
-    float ao=mix(1.,.20,smoothstep(.02,.40,hy+uGz.z*.4))*mix(1.,.62,smoothstep(-.26,-.52,hy))*mix(1.,.45,smoothstep(.55,1.05,abs(cx))); col*=ao; { float wl=smoothstep(.05,.0,abs(hy+.44-.20*cx*cx))*smoothstep(.95,.5,abs(cx)); col+=li*wl*.30; } totalEmissiveRadiance=emissive*col; skI=ao;
-    // the clear front mirrors sharply, the white a little unevenly
-    float cor=smoothstep(ir*1.15,ir*.85,rr)*fro; normal=normalize(mix(normal,normalize(normal+(texture2D(uNoise,e.xy*.35).rgb-.5)*.05),1.-cor)); skR1=cor; }
+  if(vEye>.5){
+    // Globe coordinates in eye radii. The iris sits behind a clear dome,
+    // so it moves under the highlight as the passengers follow the viewer.
+    float sd=sign(vFc.x);
+    vec3 e=vec3(vFc.x-.5*sd,vFc.y,vFc.z)*uEr.x;
+    vec3 dome=normalize(vec3(e.xy*1.49,sqrt(max(.15,1.-2.22*dot(e.xy,e.xy)))));
+    vec3 path=refract(-normalize(vOptic),dome,1./1.376);
+    vec2 iris=e.xy+.172*path.xy;
+    float rr=length(iris), cx=e.x*sd+e.z*sin(uGz.x)*sd;
+    float hy=e.y*cos(uGz.y)-e.z*sin(uGz.y);
+    float li=uSc.w*2.65, an=atan(iris.y,iris.x+.0001);
+    vec3 n1=texture2D(uNoise,vec2(an*.47746,rr*.057)+sd*.2).rgb;
+    vec3 n2=texture2D(uNoise,vec2(cx*.10+n1.r*.02,hy*.16)+sd*.31).rgb;
+    float ves=smoothstep(.62,.80,n2.r*.6+n2.g*.4)*smoothstep(.45,1.,abs(cx)+.15);
+    float corner=smoothstep(.50,1.02,abs(cx));
+    vec3 scl=li*mix(vec3(.99,.88,.78),vec3(.83,.49,.41),min(.87,.08+corner*.65+ves*.35));
+    float ir=.456, pu=mix(.174,.258,uGz.w);
+    float aa=clamp(.64*fwidth(rr),.018,.13);
+    float halo=smoothstep(pu-aa,pu+aa,rr)*(1.-smoothstep(.342,.438,rr));
+    vec3 fib=vec3(.013,.009,.008)+vec3(.144,.067,.027)*halo*(.61+1.41*n1.g)*(1.-.94*iris.y);
+    vec3 col=mix(fib*li,scl,smoothstep(ir-aa,ir+aa,rr));
+    if(e.z<0.)col=scl*.3;
+    // The corners redden below the lashes. Leave a narrow lower tear film.
+    float ao=(1.-.77*smoothstep(.03,.41,hy+uGz.z*.4))*
+             (.62+.38*smoothstep(-.52,-.26,hy))*(1.-.55*corner);
+    float wl=(1.-smoothstep(.01,.065,abs(hy+.405-.20*cx*cx)))*(1.-corner);
+    col=col*ao+li*wl*vec3(.37,.27,.23);
+    vec2 catchlight=(e.xy-vOptic.xy*.30-vec2(-.11,.126))*vec2(10.,21.);
+    col+=vec3(.94,.98,1.)*.135*ao*exp(-dot(catchlight,catchlight));
+    totalEmissiveRadiance=emissive*col;
+    skI=ao;
+    float cor=(1.-smoothstep(.39,.54,rr))*step(0.,e.z);
+    normal=normalize(normal+(texture2D(uNoise,e.xy*.35).rgb-.5)*.05*(1.-cor));
+    skR1=cor;
+  }
   else if(skM>.5){ vec2 su=vEmissiveMapUv; vec3 c=texture2D(emissiveMap,su).rgb, bl=texture2D(emissiveMap,su,skH>.5?3.6:2.2).rgb, q=vec3(abs(vFc.x),vFc.yz);
     // the painted scalp ends in square steps: grow short hairs across that edge instead
     float sc=skH*uEr.y*(1.-smoothstep(1.17,1.27,q.x)*step(-1.75,q.z)*step(abs(q.y+.2),.62))*max(max(smoothstep(.72,1.0,q.x)*step(-1.2,q.y),smoothstep(.95,1.3,q.y)),smoothstep(-1.5,-1.9,q.z)); if(sc>.01){ vec2 o=texture2D(uNoise,vec2(q.z*1.1+q.x*.2,q.y*.10+q.z*.05)).rg-.5+(texture2D(uNoise,vec2(q.z*.37,q.y*.06)+.5).rg-.5)*.8; vec3 g=textureGrad(emissiveMap,su+o*.021*sc,dFdx(su),dFdy(su)).rgb; c=mix(c,g,sc*smoothstep(.62,.30,min(dot(c,skY),dot(g,skY))/uSc.w)); bl=mix(bl,c,sc); }
@@ -136,20 +193,41 @@ export const skinF = f => f.replace('#include <opaque_fragment>', LIGHT)
     float l=max(dot(e,skY),1e-5); vec3 ch=e/l, tg=vec3(1.62,.80,.44); tg/=dot(tg,skY); vec3 bs=mix(uSc.xyz,tg,.59); ch=bs*pow(max(ch/uSc.xyz,.05),vec3(mix(.30,.48,skH))); ch*=1.+vec3(.05,-.01,-.09)*(skLo.g-.5)*2.; ch=mix(ch,vec3(1.12,.98,.86),sc*uEr.y*smoothstep(.45,.15,l/uSc.w)*.8); float re=smoothstep(1.02,1.25,(c.r/max(c.g,1e-5))/(uSc.x/uSc.y));
     skZ.z=skH*step(0.,q.z)*skE(q.xy,vec2(0.,-1.10),vec2(.50,.17))*re; l*=1.+.42*(1.-smoothstep(.10,.55,l)); l*=1.+(skLo.b-.5)*.10;
     // tired: brown-violet under the eyes. Lips lose their paint
-    l*=1.-skZ.w*.20; ch=mix(ch,ch*vec3(.96,.93,1.10),skZ.w*.7); ch=mix(ch,ch*vec3(1.05,.93,.98),skZ.z*.6);
-    // bumps catch or lose the light from above
-    vec3 up=normalize(mat3(viewMatrix)*normalize(vec3(-skW.x*.45,1.3,.0))); float sh=dot(normal,up)-dot(skN0,up); l*=clamp(1.+sh*.95+skP*.43,.48,1.6);
+    l*=1.-skZ.w*.18; ch=mix(ch,ch*vec3(.96,.93,1.10),skZ.w*.7); ch=mix(ch,ch*vec3(1.05,.93,.98),skZ.z*.6);
+    if(skH>.5 && skK>0. && q.z>-.34){
+      // Bind-space pigmentation and scattering survive head turns. The
+      // hidden side of a cheek has warmer edges in the cold ceiling light.
+      float bridge=skE(q.xy,vec2(.0,-.34),vec2(.18,.47));
+      float cheek=skE(q.xy,vec2(.62,-.53),vec2(.44,.30));
+      float spot=smoothstep(.62,.82,.57*skLo.g+.43*skLo.b)*skK;
+      ch*=vec3(1.)+skK*(vec3(.058,-.015,-.043)*cheek+vec3(-.018,.017,.039)*bridge);
+      l*=1.-.26*spot*(cheek+.5*bridge);
+      float fold=abs(q.y+.238-.19*(q.x-.5)*(q.x-.5));
+      l*=1.-.08*(1.-smoothstep(.012,.052,fold))*skZ.w;
+    }
+    // Blend the photographed light with a directional fill as heads turn.
+    // The red channel crosses the outline of the cheek a little farther.
+    vec3 up=normalize(mat3(viewMatrix)*normalize(vec3(-skW.x*.45,1.3,.0)));
+    float facing=dot(skN0,up), sh=dot(normal,up)-facing;
+    l*=clamp((1.+sh*.73+skP*.33)*(.96+.16*facing),.53,1.48);
+    ch*=1.+vec3(.075,.008,-.036)*(1.-abs(facing))*skZ.y;
     e=ch/max(dot(ch,skY),1e-4)*l; skI=smoothstep(.12,1.05,dot(bl,skY)/uSc.w);
     // thin rims of the ears let light through; fine down at grazing angles
-    float nv=clamp(dot(skN0,skV),0.,1.), ear=skH*smoothstep(1.02,1.20,q.x)*smoothstep(-.35,-.7,q.z)*smoothstep(.55,.2,abs(q.y+.15)); e*=1.+ear*vec3(.16,.03,.0)*(.4+.6*(1.-nv)); e+=uSc.w*skI*vec3(.30,.25,.20)*pow(1.-nv,3.5)*.55;
-    totalEmissiveRadiance=emissive*e; skR1=mix(.58,.43,skO)+(skLo.b-.5)*.10-skP*.12; skR1=mix(skR1,.30,skZ.z*.8); }`)
+    float nv=clamp(dot(skN0,skV),0.,1.), ear=skH*smoothstep(1.02,1.20,q.x)*(1.-smoothstep(-.7,-.35,q.z))*(1.-smoothstep(.2,.55,abs(q.y+.15)));
+    e*=1.+ear*vec3(.22,.04,.0)*(.4+.6*(1.-nv));
+    e+=uSc.w*skI*vec3(.30,.25,.20)*pow(1.-nv,3.5)*.55;
+    totalEmissiveRadiance=emissive*e; skR1=mix(.58,.465,skO)+(skLo.b-.5)*.085-skP*.09; skR1=mix(skR1,.30,skZ.z*.8); }`)
   .replace('#include <lights_fragment_end>', `vec3 skRad=radiance;
   #include <lights_fragment_end>
   if(skM>.5||vEye>.5){ vec3 n=inverseTransformDirection(normal,viewMatrix), v=normalize(cameraPosition-skW), o=vec3(0.); float nv=clamp(dot(n,v),.04,1.);
     if(vEye>.5){ // wet: a thin bright line for each row of tubes
       vec3 r=reflect(-v,n); for(int i=0;i<2;i++){ vec3 l=normalize(krlTb(i,skW,r)); float d=1.-clamp(dot(l,r),0.,1.); o+=vec3(1.,.985,.94)*(exp(-d*1500.)*.34+exp(-d*70.)*.028); } o*=mix(.35,1.,skR1)*skI*clamp(uSc.w*50.,.35,1.); o+=skRad*skI*(.020+.35*pow(1.-nv,5.)); }
     else{ float r1=clamp(skR1,.24,.8), a=r1*r1, b=a*.36, up=0.; vec3 r=reflect(-v,n); for(int i=0;i<2;i++){ vec3 L=krlTb(i,skW,r); float iv=inversesqrt(dot(L,L)); vec3 l=L*iv, h=normalize(l+v); float nl=clamp(dot(n,l),0.,1.), nh=clamp(dot(n,h),0.,1.), lh=clamp(dot(l,h),0.,1.), x=nh*nh*(a*a-1.)+1., y=nh*nh*(b*b-1.)+1.; float D=mix(a*a/(x*x)*a,b*b/(y*y)*b*1.5,.18+.42*skO+.35*skZ.z), V=.5/(nl*(nv*(1.-a)+a)+nv*(nl*(1.-a)+a)+1e-3), Fr=.030+.97*exp2(-8.7*lh); o+=vec3(1.,.985,.94)*D*V*Fr*nl*iv/(3.1416*a*a); }
-      o*=.032*(.45+1.1*skO)*skI; o+=skRad*skI*.45*(.028+.30*pow(1.-nv,5.)*(1.-r1)); }
+      o*=.031*(.46+.94*skO)*skI;
+      // The tubes have width. A small, hard pore highlight is still
+      // bounded by the luminous area visible from the passenger's face.
+      o/=1.+4.2*o;
+      o+=skRad*skI*.45*(.028+.30*pow(1.-nv,5.)*(1.-r1)); }
     reflectedLight.indirectSpecular=o*uDim; }`);
 
 // The mobile simplifier joined two unrelated locks above the bun. Omit
@@ -182,12 +260,21 @@ export function hairMat(patch, m, h, ctx) {
     brow ? 'smoothstep(.036,.14,al)' : 'smoothstep(.007,.081,al)'
   return patch(m, { noDiffuse: 1, uniforms: { uHair: { value: new THREE.Color(...h.color) }, uDim: ctx.dim, uHk: ctx.hk, uNoise: { value: ctx.noise } }, preV: 'attribute vec3 light; varying vec3 vL;', extraV: 'vL=light*light*4.;', preF: `/* ${lash ? 'lash' : brow ? 'brow' : 'hair'} */ varying vec3 vL; uniform vec3 uHair; uniform float uDim, uHk; uniform sampler2D uNoise;\n${TUBES}`,
     extraF: f => f.replace('#include <alphamap_fragment>', `vec2 hu=vAlphaMapUv; float al=texture2D(alphaMap,hu).g; vec4 hn=texture2D(uNoise,vec2(hu.x*1.7,hu.y*.035)), hm=texture2D(uNoise,vec2(hu.x*.45,hu.y*.05)+.4); ${lash ? 'al*=.80*smoothstep(2.5,6.,length(vec2(dFdx(hu.x),dFdy(hu.x)))/max(length(dFdx(vViewPosition))+length(dFdy(vViewPosition)),1e-7)*1.4);' : brow ? '' : 'al*=.92+.40*(hn.r-.35);'} diffuseColor.a*=${alpha}${lash ? '*.8' : ''};`)
-      .replace('#include <emissivemap_fragment>', lash || brow ? `totalEmissiveRadiance=(uHair*${lash ? '.5' : '.8'}+.0012)*vL*(.6+.8*hn.g)*uDim*uHk;` : `float strand=.45+1.1*hn.r*mix(.7,1.3,hm.g); totalEmissiveRadiance=uHair*vL*2.*strand*(.50+.65*al)*uDim*uHk;`)
+      .replace('#include <emissivemap_fragment>', lash || brow ? `totalEmissiveRadiance=(uHair*${lash ? '.5' : '.8'}+.0012)*vL*(.6+.8*hn.g)*uDim*uHk;` : `
+        float strand=.49+1.04*hn.r*mix(.74,1.32,hm.g);
+        // Pale fibres catch light further down a dark lock. Use the
+        // groom's existing atlas and smoothly fade its finest markings.
+        float fine=1.-smoothstep(.7,2.4,fwidth(hu.x)*830.);
+        float silver=smoothstep(.75,.94,hn.g+.2*(hm.r-.5))*fine;
+        vec3 pigment=mix(uHair,uHair*1.63+vec3(.022,.021,.018),silver);
+        totalEmissiveRadiance=pigment*vL*2.*strand*(.50+.65*al)*uDim*uHk;`)
       .replace('#include <lights_fragment_end>', lash || brow ? 'radiance*=0.;\n#include <lights_fragment_end>' : `radiance*=0.;
       #include <lights_fragment_end>
       { vec3 a=dFdx(vViewPosition), b=dFdy(vViewPosition); vec2 s=dFdx(hu), t=dFdy(hu); vec3 T=(b*s.x-a*t.x)*(s.x*t.y-s.y*t.x>0.?1.:-1.); float q=dot(T,T); T=q>1e-14?T*inversesqrt(q):vec3(0.,1.,0.); T=inverseTransformDirection(T,viewMatrix); vec3 N=inverseTransformDirection(normal,viewMatrix), W=cameraPosition-vViewPosition*mat3(viewMatrix), v=normalize(cameraPosition-W), o=vec3(0.); if(dot(N,v)<0.) N=-N; vec3 T1=normalize(T+N*(-.10+(hn.g-.5)*.26)), T2=normalize(T+N*(.14+(hn.b-.5)*.34)); vec3 r=reflect(-v,N);
         for(int i=0;i<2;i++){ vec3 l=normalize(krlTb(i,W,r)), h=normalize(l+v); float c1=dot(T1,h), c2=dot(T2,h), k=smoothstep(-.35,.45,dot(N,l)); o+=k*(vec3(1.,.98,.95)*pow(max(1.-c1*c1,0.),90.)*.10*(.12+2.6*hn.r*hm.r)+(uHair*.45+.014)*pow(max(1.-c2*c2,0.),16.)*1.8*strand); }
-        reflectedLight.indirectSpecular=o*vL*(.22+.49*al)*uDim; }`) })
+        float grazing=1.-clamp(dot(N,v),0.,1.);
+        vec3 rim=vec3(.048,.054,.062)*max(.0,N.y+.25)*(.6+.4*hm.r);
+        reflectedLight.indirectSpecular=(o*(.20+.45*al)*(.85+.58*grazing*grazing)+rim*grazing*grazing)*vL*uDim; }`) })
 }
 
 // ---------- behaviour
@@ -224,7 +311,16 @@ export function smileRig(mat, id) {
   mat.onBeforeCompile = function(shader, renderer) {
     before.call(this, shader, renderer)
     shader.uniforms.uSmile = { value: smile }
-    const inputs = 'uniform vec3 uSmile; varying float vDye;\n'
+    // This material is shared by different seats. Let one corner lift
+    // first, with a different delay per sitter, without cloning a material.
+    const inputs = `
+      uniform vec3 uSmile;
+      varying float vDye;
+      float smileWeight(float side) {
+        float delay=.24*vDye+.08*side*(2.*vDye-1.);
+        return smoothstep(max(delay,0.),.96+.04*vDye,uSmile.x);
+      }
+    `
     shader.vertexShader = inputs + shader.vertexShader
       .replace('#include <skinning_vertex>', smilePose)
     shader.fragmentShader = inputs + shader.fragmentShader
@@ -248,8 +344,9 @@ const smilePose = `
                            (lip-vec2(.66,.46))/vec2(.39,.42)));
     float pull = smoothstep(.064,.54,lip.x) * exp(-corner.y*corner.y) *
                  (1.-smoothstep(.52,.91,lip.x));
-    vec3 delta = vec3(q.x*.21*lift, .101*pull-.025*jaw+.055*cheek,
-                      -.065*lift+.036*cheek);
+    float handed=(2.*vDye-1.)*smoothstep(-.3,.3,q.x);
+    vec3 delta = vec3(q.x*.18*lift, (.096+.021*handed)*pull-.029*jaw+.050*cheek,
+                      -.057*lift+.034*cheek);
     if(uSmile.z<-.5) {
       // His left lip holds the filter. The free corner turns up first.
       float freeCorner=smoothstep(-.34,.29,q.x);
@@ -257,7 +354,8 @@ const smilePose = `
       delta.y+=pull*(.044+.066*freeCorner)+.019*jaw;
       delta.z*=.68;
     }
-    transformed += inverse(mat3(uHd)) * delta * smoothstep(-.25,.05,q.z) * uSmile.x;
+    transformed += inverse(mat3(uHd)) * delta * smoothstep(-.25,.05,q.z) *
+                   smileWeight(smoothstep(-.3,.3,q.x)*2.-1.);
   }
   #include <skinning_vertex>`
 
@@ -273,30 +371,36 @@ const smileSkin = `
   }
   if (uSmile.x>.001 && vFc.z>-.28 && (skH>.5 || vEye>.5)) {
     vec2 q = vec2(abs(vFc.x),vFc.y);
-    float amount = uSmile.x * smoothstep(-.28,.02,vFc.z);
+    float amount = smileWeight(smoothstep(-.3,.3,vFc.x)*2.-1.) * smoothstep(-.28,.02,vFc.z);
     vec2 eye = q-vec2(.5,0.);
-    outgoingLight *= 1.-amount*(uSmile.z<-.5?.11:.54)*skE(eye,vec2(0.,-.03),vec2(.41,.27));
-    if(vEye>.5) outgoingLight += amount*uDim*.16*skE(eye,vec2(.018,.026),vec2(.021,.016));
+    outgoingLight *= 1.-amount*(uSmile.z<-.5?.11:.37)*skE(eye,vec2(0.,-.03),vec2(.41,.27));
     q.y += uSmile.y;
     float crease = q.x+.34*q.y+.60*q.y*q.y-.55;
     outgoingLight *= 1.-amount*.47*skE(vec2(crease,q.y),vec2(0.,.16),vec2(.046,.25));
     if(abs(q.y)<.42 && q.x<.77) {
-      float x = q.x / .478;
-      float y = q.y+.005*x*x+.011+.022*vFc.x;
+      float x = q.x / (.445+.028*vDye);
+      float y = q.y+.012*x*x+.009+.018*vFc.x-.004*cos(vFc.x*18.);
       if(uSmile.z<-.5)y-=.05*x*x;
       float h = max(0.,1.-x*x);
-      float edge = .104*h*amount-abs(y);
+      float edge = (.092+.018*vDye)*h*amount-abs(y);
       float aa = clamp(fwidth(y)*.58,.008,.057);
       float mouth = smoothstep(-aa,aa,edge) * (1.-smoothstep(.94,1.03,x));
       float ridge = smoothstep(-.087,.0,edge) * (1.-smoothstep(.94,1.18,x));
-      float gap = abs(fract(q.x*6.59 + 1.16*x*x + .10*y)-.5);
-      float seam = smoothstep(.32,.5,gap)*(1.-smoothstep(.014,.065,fwidth(q.x)));
-      float line = y + .041 - .012*seam + .005*cos(vFc.x*20.)+.042*x*x;
+      float gap = abs(fract(q.x*6.43+1.02*x*x+.11*y+.026*sin(37.*vFc.x))-.5);
+      float seam = smoothstep(.31,.5,gap)*(1.-smoothstep(.012,.061,fwidth(q.x)));
+      float line = y+.035-.013*seam+.005*cos(vFc.x*21.)+.039*x*x;
       float teeth = smoothstep(-aa,aa,line) * (1.-smoothstep(.55,.89,x));
-      float shade = smoothstep(-.006,.091,edge) * (1.-.24*seam);
-      vec3 enamel = vec3(.171,.152,.125)*(.14+shade)*(.96-.68*x*x);
-      vec3 cavity = vec3(.013,.004,.003) + enamel*teeth;
+      float shade = smoothstep(-.006,.084,edge) * (1.-.32*seam);
+      vec3 enamel = vec3(.172,.151,.113)*(.11+shade)*(.94-.73*x*x);
+      float gloss=skE(vec2(gap,line),vec2(.12,.034),vec2(.085,.028));
+      enamel+=.023*gloss*shade;
+      vec3 cavity = vec3(.011,.0025,.0024) + enamel*teeth;
+      // The wet lower lip catches the tubes. Vertical creases here
+      // fade with screen size so the distant row won't shimmer.
+      float lip=skE(vec2(edge,y),vec2(-.038,-.121),vec2(.03,.073));
+      float ridgeLight=.018+.012*(1.-smoothstep(.003,.016,aa))*cos(vFc.x*174.+skLo.r*4.);
       outgoingLight *= 1.-amount*ridge*vec3(.20,.43,.41);
+      outgoingLight += vec3(.94,.55,.50)*uDim*lip*ridgeLight*amount;
       outgoingLight = mix(outgoingLight,cavity*uDim,amount*mouth);
     }
   }

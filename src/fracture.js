@@ -85,7 +85,9 @@ const fragment = `
       // thickness at the back of each chip.
       vec3 px=edge/max(fwidth(edge),vec3(.0001));
       float cut=1.-smoothstep(.05,.86,min(px.x,px.z));
-      vec3 glass=vec3(.017,.046,.059)+vec3(.46,.69,.76)*cut;
+      float bevel=1.-smoothstep(.5,2.85,min(px.x,px.z));
+      vec3 glass=mix(vec3(.017,.046,.059),vec3(.036,.133,.117),bevel)
+                +vec3(.46,.69,.76)*cut*(.53+.85*id);
       gl_FragColor=vec4(glass*light,fade*(.5+.3*id));
     } else if(kind<1.5){
       vec3 px=edge/max(fwidth(edge),vec3(.0001));
@@ -93,10 +95,17 @@ const fragment = `
       vec3 look=normalize(eye), n=normalize(face);
       float grazing=1.-abs(dot(n,look));
       vec3 r=reflect(-look,n);
-      float tube=pow(max(0.,dot(r,normalize(vec3(.43,.79,-.44)))),32.);
-      float glint=.46*grazing*grazing+1.32*tube;
+      // Project both banks of lights onto the tumbling shard. Its edge
+      // catches the fixture before the broad face, then falls dark.
+      vec3 pos=cameraPosition-eye;
+      float dist=(2.145-pos.y)/max(.025,r.y);
+      vec2 lamp=pos.xz+r.xz*dist;
+      float gap=abs(fract((lamp.y-.03)/1.38)-.5);
+      float tube=(1.-smoothstep(.019,.10,abs(abs(lamp.x)-.57)))
+                 *(1.-smoothstep(.4,.48,gap))*smoothstep(.05,.42,r.y);
+      float glint=.55*grazing*grazing+2.16*tube;
       float freeGlass=smoothstep(.012,.075,age);
-      float hot=(.13+.23*id)*line+glint*freeGlass*(1.-.55*calm);
+      float hot=(.14+.26*id+.16*grazing)*line+glint*freeGlass*(1.-.55*calm);
       vec3 tint=vec3(.038,.111,.136)+vec3(.83,.95,1.)*hot;
       float opacity=.007+line*(.089+.113*id)+freeGlass*(.17+.16*id+glint+line*.25);
       gl_FragColor=vec4(tint*light,fade*min(.92,opacity));

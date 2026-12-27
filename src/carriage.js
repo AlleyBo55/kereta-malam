@@ -35,12 +35,20 @@ const finish = {
     vec2 q = vKrlW.zy;
     float edge = abs(mod(q.x,4.82)-2.41);
     float finger = texture2D(uNk,q*vec2(.043,.08)).g;
-    float grain = texture2D(uNk,q*vec2(.14,4.8)).r;
+    float grain = texture2D(uNk,q*vec2(.10,2.1)).r;
     float touch = smoothstep(.52,.91,finger)*(1.-smoothstep(.06,.62,abs(q.y-1.12)));
+    // Brushing changes direction across the two pressed door skins.
+    float passBand=1.-smoothstep(.006,.17,abs(edge-.49));
+    float oil=passBand*touch;
+    roughnessFactor+=.10*oil-.065*passBand;
     float grime = 1.-smoothstep(-.05,.54,q.y+(finger-.5)*.11);
-    roughnessFactor = clamp(roughnessFactor*.88+.10*touch+.085*grime+.09*(grain-.5),.16,.8);
-    diffuseColor.rgb *= vec3(.95,.99,1.)*(.91+.16*grain-.22*touch-.33*grime);
-    diffuseColor.rgb *= .66+.34*smoothstep(.0,.05,min(edge,abs(edge-.65))); `,
+    roughnessFactor = clamp(roughnessFactor+.10*touch+.12*grime+.14*(grain-.5),.24,.8);
+    diffuseColor.rgb *= vec3(.97,.99,1.)*(.95+.10*grain-.14*touch-.33*grime);
+    // Rubber seals occlude the brushed steel where the panel rolls in.
+    vec2 pane=abs(vec2(edge-.325,q.y-1.27));
+    float gasket=length(max(pane-vec2(.03,.29),0.))-.15;
+    diffuseColor.rgb *= .57+.43*smoothstep(.0,.044,min(edge,abs(edge-.65)));
+    diffuseColor.rgb *= 1.-.52*(1.-smoothstep(.0,.031,gasket))*step(1.42,abs(vKrlW.x)); `,
   floor: `
     vec2 q=vKrlW.xz;
     float centre = abs(q.x);
@@ -49,10 +57,14 @@ const finish = {
     float patchiness = texture2D(uNk,q*.048).b*.7+.30*scuff;
     float damp = smoothstep(.64,.81,patchiness)*doorway*smoothstep(.18,1.1,centre);
     float tracks = 1.-smoothstep(.14,.50,abs(centre-.19)+.09*(patchiness-.5));
-    float rim = mix(.93,1.29,doorway)-centre;
+    float rim = mix(.89,1.40,doorway)-centre;
     // Fine aggregate and shoe-polished traffic lanes, darker along the kick rail.
-    diffuseColor.rgb *= (.83+.30*scuff+.07*tracks-.24*damp)*(.54+.46*smoothstep(-.20,.27,rim));
-    roughnessFactor *= 1.19-.25*tracks-.43*damp+.25*(patchiness-.5);
+    diffuseColor.rgb *= (.78+.40*scuff+.045*tracks-.25*damp)*(.26+.74*smoothstep(-.05,.28,rim));
+    roughnessFactor *= 1.29-.18*tracks-.47*damp+.43*(patchiness-.5);
+    // The seat ends cast a narrow contact shadow on the aisle. Soften the
+    // long shadow towards the centre, where both banks light the floor.
+    float end=abs(abs(mod(q.y+2.41,4.82)-2.41)-1.64);
+    diffuseColor.rgb *= 1.-.45*(1.-smoothstep(.0,.085,end))*smoothstep(.55,.78,centre);
     // The platform casts a widening patch of colder light through the door.
     float depth=1.42-uDoor.x*q.x;
     float beam=1.-smoothstep(.52*uDoor.y,.66*uDoor.y+.26*depth+.02,abs(mod(q.y,4.82)-2.41));
@@ -61,25 +73,40 @@ const finish = {
     float z=abs(vKrlW.z), x=abs(vKrlW.x);
     float mid=z-(z>7.9?8.76:z>2.4?4.82:0.);
     float seam=abs(fract(mid/.46)-.5)*.46;
-    float pile=texture2D(uNk,vMapUv*3.25).g;
+    vec3 pile=texture2D(uNk,vMapUv*2.23).rgb;
+    #ifdef KRL_COMPACT
+      float nap=pile.b;
+    #else
+      float nap=texture2D(uNk,vMapUv*vec2(.13,.055)).g;
+    #endif
     float fold=1.-smoothstep(.0,.052,abs(x-1.224)+abs(vKrlW.y-.404));
     float bleach=(1.-smoothstep(.02,.25,abs(x-.803)))*smoothstep(.015,.15,seam);
     vec3 c=diffuseColor.rgb;
     // Darker cloth identifies the three priority seats at each end.
     if (z>7.9) c=mix(c.bgr*vec3(.85,1.45,.58),vec3(.045,.083,.125),.36);
     c=mix(c,vec3(.36,.25,.20),.09*bleach);
-    diffuseColor.rgb = c*(.86+.25*pile-.48*fold)*(.59+.41*smoothstep(.0,.018,seam)); `,
+    float hollow=1.-smoothstep(.0,.185,abs(seam-.22));
+    float welt=1.-smoothstep(.001,.014,abs(seam-.012));
+    // Compressed pile has a lighter, smoother nap. The crease stays
+    // dark where the cushions meet, especially below the backrest.
+    float worn=hollow*(.44+.56*nap)*smoothstep(.375,.45,vKrlW.y);
+    c=mix(c,vec3(.24,.125,.086),.085*worn);
+    diffuseColor.rgb=c*(.73+.37*pile.g+.17*nap-.62*fold-.08*hollow+.12*welt)*(.39+.61*smoothstep(.0,.018,seam));
+    roughnessFactor=clamp(roughnessFactor-.14*worn+.14*(pile.r-.5),.68,1.); `,
   ceil: `
     float join=abs(mod(vKrlW.z+1.205,2.41)-1.205);
     float aged=texture2D(uNk,vKrlW.xz*.041).b;
-    diffuseColor.rgb *= (1.-.28*(1.-smoothstep(.001,.005,join)))*mix(vec3(.82,.86,.81),vec3(1.),aged);
+    diffuseColor.rgb *= (1.-.32*(1.-smoothstep(.001,.006,join)))*mix(vec3(.89,.90,.85),vec3(1.),aged);
     roughnessFactor += .13*(aged-.5); `,
   chrome: `
     float handling = texture2D(uNk,vKrlW.xy*.17+vKrlW.z*.38).r;
-    roughnessFactor += .12*handling*(1.-smoothstep(.2,.61,abs(vKrlW.y-1.28)));
-    diffuseColor.rgb *= .94+.10*handling; `,
+    roughnessFactor += .14*handling*(1.-smoothstep(.2,.61,abs(vKrlW.y-1.28)));
+    diffuseColor.rgb *= .86+.15*handling; `,
   wall: `
     float dirt=texture2D(uNk,(vKrlW.xy+vKrlW.zy)*.06).g;
+    float sill=1.-smoothstep(.0,.066,abs(vKrlW.y-.904));
+    float rebate=1.-smoothstep(.006,.072,abs(abs(mod(vKrlW.z,4.82)-2.41)-.687));
+    diffuseColor.rgb*=1.-(.26*sill+.32*rebate)*smoothstep(.98,1.39,abs(vKrlW.x));
     diffuseColor.rgb*=1.-vec3(.23,.25,.31)*(1.-smoothstep(.0,.39,vKrlW.y))*dirt;
     roughnessFactor+=.11*(dirt-.5); `
 };
@@ -91,8 +118,31 @@ const glassPatina = `{
   float wipe=texture2D(uNk,filmUV*vec2(.045,.087)).r;
   float streak=texture2D(uNk,filmUV*vec2(.86,.016)).b;
   float edge=1.-smoothstep(.012,.161,min(abs(vKrlW.y-.943),abs(vKrlW.y-1.761)));
-  float grease=clamp((.42*wipe+.34*streak+.18*edge-.42)*.17,0.,.07);
+  // Pressure marks live near the rubber seal. At a shallow angle the
+  // two surfaces of the laminate pick up the cool platform light.
+  float grazing=1.-abs(normalize(cameraPosition-vKrlW).x);
+  float grease=clamp((.4*wipe+.33*streak+.28*edge-.41)*.155,0.,.075);
+  gl_FragColor.rgb*=vec3(.94,1.,.99)*(1.-.26*edge);
+  gl_FragColor.rgb+=vec3(.015,.027,.025)*grazing*(.4+streak)*vLit;
   gl_FragColor.rgb=gl_FragColor.rgb*(1.-grease)+vec3(.13,.145,.14)*grease*vLit;
+  #ifndef KRL_COMPACT
+    // Moisture clings to the cooler edge of the pane. Each droplet has
+    // a dark meniscus and a pin of light facing the nearest ceiling tube.
+    // Cells live on the glass, with a real-world 31 x 42 mm spacing.
+    vec2 grid=filmUV*vec2(32.,24.);
+    vec2 deriv=fwidth(grid);
+    vec3 seed=texture2D(uNk,(floor(grid)+.5)/256.).rgb;
+    vec2 local=(fract(grid)-.5-(seed.xy-.5)*.62)*vec2(1.,1.32);
+    float radius=.035+.098*seed.y;
+    float aa=clamp(.46*max(deriv.x,deriv.y),.006,.22);
+    float lens=1.-smoothstep(radius-aa,radius+aa,length(local));
+    float glint=1.-smoothstep(.01,.038+aa,length(local-vec2(-.24,.50)*radius));
+    float beads=smoothstep(.63,.92,seed.z+.42*edge+.22*streak-.17)
+                *(1.-smoothstep(.06,.22,aa))*(.24+.76*edge);
+    gl_FragColor.rgb*=1.-.40*lens*beads;
+    gl_FragColor.rgb+=vec3(.51,.70,.74)*glint*beads*vLit;
+    grease+=.33*beads*lens;
+  #endif
   gl_FragColor.a+=grease*(1.-gl_FragColor.a);
 }`;
 
@@ -105,8 +155,15 @@ export const saloonSpill = `{
   float pool = 1.-smoothstep(.09,.34+spread,abs(fract(row)-.5));
   float weak = 1.-smoothstep(.15,.56+spread,abs(row-2.5));
   float warm = .5+.5*mix(sin(row*1.42+4.),sin(row*1.42-.3),side);
-  float dim = .67+.22*pool+.09*sin(.8*row+side*1.6)-.43*weak*side;
-  outgoingLight*=mix(vec3(.77,1.00,1.07),vec3(1.11,1.00,.79),warm)*dim;
+  // The narrow strips wash the upper walls. A seat receives predominantly
+  // indirect light. Keep the toe of the kick plate out of the direct pool.
+  float high = smoothstep(.53,2.08,vKrlW.y);
+  float dim = .72+.21*pool+.072*sin(.8*row+side*1.6)-.33*weak*side;
+  vec3 bank=mix(vec3(.86,1.01,1.065),vec3(1.055,1.012,.925),warm);
+  float skirt=1.-smoothstep(.0,.34,vKrlW.y);
+  float bay=abs(mod(vKrlW.z,4.82)-2.41);
+  float toe=skirt*smoothstep(.52,.95,abs(vKrlW.x))*smoothstep(.52,.88,bay);
+  outgoingLight*=bank*dim*(1.+.25*high-.53*toe);
 }`;
 // The directly visible tubes have darkened ends and different replacement dates.
 const tube = `{
@@ -118,13 +175,63 @@ const tube = `{
     *(1.-.87*low)*(1.-.84*smoothstep(.35,.442,d));
 }`;
 
+// The baked environment already contains the fixtures. Only add the narrow
+// part of the tube reflection that the filtered panorama loses on metal.
+const lampFinish = {
+  steel:[.095,.25], chrome:[.048,1.24], alu:[.075,.52]
+}
+
+// Fine surface slopes break up the baked reflection without moving the
+// diffuse light. Filtered texture samples average back to flat at distance.
+const relief = {
+  floor: `
+    vec2 ripple=texture2D(uNk,vKrlW.xz*vec2(.24,.14)).rg-.5;
+    #ifdef KRL_COMPACT
+      vec2 grain=ripple.yx*.65;
+    #else
+      vec2 grain=texture2D(uNk,vKrlW.xz*1.9).gb-.5;
+    #endif
+    vec2 slope=(.012*ripple+.024*grain)*smoothstep(.08,.29,roughnessFactor);
+    normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));`,
+  steel: `
+    vec2 brush=texture2D(uNk,vKrlW.zy*vec2(.059,1.39)).gb-.5;
+    #ifdef KRL_COMPACT
+      float rolled=brush.y;
+    #else
+      float rolled=texture2D(uNk,vKrlW.zy*.014).r-.5;
+    #endif
+    normal=normalize(normal+mat3(viewMatrix)*vec3(0.,.039*brush.x+.015*rolled,.009*brush.y));`
+}
+function lampReflection(key) {
+  const [width,energy]=lampFinish[key]
+  return `{
+    vec3 eye=normalize(vViewPosition);
+    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    float height=max(.02,2.145-vKrlW.y);
+    float hit=height/max(.015,ray.y);
+    vec2 p=vKrlW.xz+ray.xz*hit;
+    float across=abs(abs(p.x)-.57);
+    float width=.021+hit*${width}*(.52+roughnessFactor);
+    float row=(p.y-.03)/1.38;
+    float along=abs(fract(row)-.5);
+    float bank=(1.-smoothstep(.31,.48,along))*(1.-smoothstep(9.28,9.66,abs(p.y)));
+    bank*=1.-.87*step(0.,p.x)*(1.-smoothstep(.38,.52,abs(row-2.5)));
+    float peak=width/(width+across*across/width);
+    float sheen=1.-clamp(dot(eye,normal),0.,1.);
+    float lobe=peak*peak*bank*smoothstep(.01,.23,ray.y)/(1.+hit*.34);
+    float occlusion=smoothstep(.014,.14,dot(outgoingLight,vec3(.27,.59,.14)));
+    outgoingLight+=vec3(.93,.99,1.)*lobe*${energy}*(.27+.73*sheen*sheen)*occlusion;
+  }`
+}
+
 // Keep the same shader variant for all materials that need no extra finish.
-export function finishCarriage(mat, key, doors) {
+export function finishCarriage(mat, key, doors, compact=false) {
   const moves = sliding.has(key), surface = finish[key];
-  if (!moves && !surface && key !== 'tube') return;
+  if (!moves && !surface && !lampFinish[key] && key !== 'tube') return;
   const base = mat.onBeforeCompile, cache = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
     base(s, r);
+    if(compact) (s.defines ??= {}).KRL_COMPACT=1;
     if (moves || key === 'floor') s.uniforms.uDoor = { value: doors };
     if (key === 'floor') s.fragmentShader = 'uniform vec2 uDoor;\n' + s.fragmentShader;
     if (moves) {
@@ -135,10 +242,13 @@ export function finishCarriage(mat, key, doors) {
     }
     if (surface) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       { ${surface} }`);
+    if (relief[key]) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { ${relief[key]} }`);
+    if(lampFinish[key]) s.fragmentShader=s.fragmentShader.replace(saloonSpill,lampReflection(key)+saloonSpill)
     if (key === 'tube') s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${tube}`);
     if (key === 'glass') s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', `${glassPatina}
       #include <tonemapping_fragment>`);
   };
-  mat.customProgramCacheKey = () => cache + '|car-' + key;
+  mat.customProgramCacheKey = () => cache + '|car-' + key + (compact?'|compact':'');
 }

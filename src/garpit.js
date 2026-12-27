@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { bytes, tex } from './load.js'
+import { sceneFiles } from './load.js'
 import { BAKE_FRAGMENT, BAKE_VERTEX, PROBE, castLight } from './cast-light.js'
 import { smoke as gaussians } from './splats.js'
 
@@ -9,7 +9,7 @@ const {smoothstep,clamp,damp} = THREE.MathUtils
 
 // Reuse the photo and physical dimensions from jagaminimarket. The main
 // print is slightly skewed in the photograph. Follow all four corners.
-async function packet() {
+async function packet(tex) {
   const photo = await tex('garpit/pack.jpg',{aniso:4})
   const geo = new RoundedBoxGeometry(.054,.087,.019,2,.00115)
   const {uv,position} = geo.attributes
@@ -291,14 +291,148 @@ function bindPassenger(geometry,mat,{buffer}) {
   }
   return {mesh,rest,bones,apply}
 }
-export async function createSmoker(n) {
+
+// In the scan's rest pose, the two eye shells are separate UV islands.
+// Measure in millimetres about the opening of each lid, +x at the temple.
+// Both the blink and the optical surface use the same asymmetric apertures.
+const sockets = `
+  uniform vec4 expression;
+  varying float globe;
+  vec2 socket(vec3 p) {
+    float side=step(.017,p.x);
+    float x=(p.x*1000.-mix(-19.9,54.5,side))*(side*2.-1.);
+    return vec2(x,p.y*1000.-1690.25-.087*x);
+  }
+  float lidSpan(float x){
+    return sqrt(max(0.,1.-x*x*.00417));
+  }
+`
+
+// A corneal surface over an iris plane. The clear part refracts the
+// view, while its outer reflection sees the fluorescent strips directly.
+// The existing eyeball mesh clips against the eyelid in the depth buffer.
+const cornea = `
+  uniform mat4 headPose;
+  vec3 eyeLight(vec2 p,vec3 view,vec3 pos,vec3 lighting,float heat) {
+    float side=sign(pos.x-.017);
+    vec3 ray=transpose(mat3(headPose))*view;
+    vec2 gaze=expression.xy;
+    vec2 d=vec2(p.x*side,p.y+.087*p.x)-gaze+vec2(.40*side,0.);
+    vec3 pole=normalize(vec3(gaze*.082,1.));
+    vec2 span=d*.115;
+    vec3 dome=normalize(vec3(span,sqrt(max(.12,1.-dot(span,span))))+vec3(pole.xy,0.));
+    vec3 path=refract(-ray,dome,1./1.376);
+    vec2 iris=d+(path.xy-pole.xy*path.z)*1.95;
+    float radius=length(iris),width=clamp(fwidth(radius),.12,1.6);
+    float angle=atan(iris.y,iris.x+.0001);
+    float stria=texture2D(pores,vec2(angle*.477465,radius*.025)).r;
+    float pup=2.65-.38*heat;
+    float halo=smoothstep(pup-.06,pup+.55,radius)*(1.-smoothstep(4.,5.55,radius));
+    vec3 irisRGB=vec3(.012,.008,.007)+vec3(.105,.046,.018)*halo*
+                  (.72+1.05*stria)*(.92-.095*iris.y);
+    irisRGB*=.29+.71*smoothstep(pup-width,pup+width,radius);
+    float corner=smoothstep(6.,15.,abs(p.x));
+    float vein=smoothstep(.63,.84,texture2D(pores,p*vec2(.021,.068)).g);
+    vec3 white=mix(vec3(.61,.57,.51),vec3(.49,.25,.20),corner*(.77+.23*vein));
+    vec3 base=mix(irisRGB,white,smoothstep(5.5-width,5.8+width,radius));
+    float top=5.3*lidSpan(p.x)-p.y;
+    float bottom=5.1*lidSpan(p.x)+p.y;
+    float ambient=(.30+.70*smoothstep(.1,5.4,top))*(1.-.45*corner);
+    vec3 lit=base*lighting*ambient;
+    // Wet lower rim, a soft reflected window and the two sharp tubes.
+    vec2 highlight=d-(ray.xy-pole.xy)*3.6;
+    vec2 line=(highlight-vec2(-1.62,1.84))*vec2(1.14,2.64);
+    vec2 glint=(highlight-vec2(1.54,2.23))*vec2(1.57,2.95);
+    float wet=.75*exp(-dot(line,line))+.31*exp(-dot(glint,glint));
+    wet+=.045*exp(-.29*dot(highlight-vec2(-2.,2.),highlight-vec2(-2.,2.)));
+    wet+=.086*exp(-5.*pow(abs(bottom-.47),2.))*(1.-corner);
+    lit+=vec3(.88,.95,1.)*wet*smoothstep(0.,.95,top)*(.55+lighting.g);
+    vec2 ember=highlight-vec2(-1.4,-1.9);
+    lit+=vec3(.65,.14,.022)*heat*exp(-dot(ember,ember)*4.);
+    return lit;
+  }
+`
+
+// The brim hides most of his hair. Keep just the short hairs that break
+// the eyebrow and lash silhouettes in the close-up. One tapered strip per
+// hair, anchored to the head bone and following the same lid displacement.
+function browAndLashes(rig,expression,dim) {
+  let seed=1397
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+  const vertices=[],tips=[],indices=[]
+  for(const side of [-1,1]) {
+    for(let j=0;j<294;j++) {
+      const brow=j>=112,lower=j>=74 && !brow
+      const a=random(),dx=brow ? -17+39*a : -12+25*a
+      const x=(side<0?-19.9:54.5)+dx*side
+      const span=Math.sqrt(Math.max(0,1-dx*dx*.00417))
+      const y=brow?1715-.017*(dx-5)**2+(random()+random()-1)*6:
+        1690.25+.087*dx+(lower?-5.6:5.7)*span+.34*random()
+      const z=(side<0?0:-7)+(brow?124-.226*dx-.011*dx*dx:
+        (lower?117.9:120.9)-.10*dx-.021*dx*dx)
+      const length=(brow?4.7:lower?2.9:5.7)*(.54+.46*random())
+      const width=(brow?.121:.109)*(.66+.45*random())
+      const across=side*(brow?.74:.14+.022*dx+.16*random())
+      const up=brow?.42-.030*dx+.32*random():lower?-.58:.38
+      const start=vertices.length/3
+      for(let k=0;k<3;k++)for(const sign of [-1,1]){
+        const u=k*.5, edge=width*sign*(1.-.95*u)
+        vertices.push(x*.001,y*.001,z*.001)
+        tips.push(across*u*length+(brow?-.17:1)*edge,
+          up*u*u*length+(brow?edge:0),u*length*(brow?.085:.93),brow?.39:.53)
+      }
+      for(let i=start;i<start+4;i+=2)indices.push(i,i+1,i+3,i,i+3,i+2)
+    }
+  }
+  const geometry=new THREE.BufferGeometry()
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3))
+  geometry.setAttribute('tip',new THREE.Float32BufferAttribute(tips,4))
+  geometry.setIndex(indices)
+  const mesh=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
+    uniforms:{expression,dim},
+    vertexShader:sockets+`
+      attribute vec4 tip;
+      varying float density;
+      void main(){
+        vec3 p=position;
+        vec2 d=socket(p);
+        if(tip.w<.5) {
+          float brow=smoothstep(7.,21.,d.y)*(1.-smoothstep(21.,38.,d.y));
+          p.y+=expression.w*brow*(1.-smoothstep(7.,29.,abs(d.x)))*
+               (p.x<.017?.0037:.0022);
+        } else {
+          float squeeze=expression.z*lidSpan(d.x);
+          p.y+=squeeze*(d.y>0.?-.0095:.0021);
+          p.z+=squeeze*.0018;
+          if(d.y>0.)p.y-=tip.z*.00095*expression.z;
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p+tip.xyz*.001,1.);
+        density=tip.w*(1.-smoothstep(1.3,2.1,gl_Position.w));
+      }`,
+    fragmentShader:`
+      uniform float dim;
+      varying float density;
+      void main(){
+        gl_FragColor=vec4(vec3(.009,.006,.003)*dim,density);
+        ${output}
+      }`
+  }))
+  mesh.name='Lashes and eyebrows'
+  mesh.position.copy(rig.rest[5]).negate()
+  rig.bones[5].add(mesh)
+  return mesh
+}
+
+export async function createSmoker(n,signal) {
   const root=new THREE.Group()
   root.name='Passenger at the side doors'
   if(!globalThis.window)return {root,pack:new THREE.Group(),update(){}}
+  const {bytes,tex}=sceneFiles(signal)
   const tile=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t}
   const [geometry,map,pack,skin,linen,pores]=await Promise.all([
     Promise.all([bytes('garpit/scan.bin'),bytes('garpit/scan-light.bin')]).then(([a,b])=>scanGeometry(a,b)),
-    tex(n.ctx.small || n.ctx.quality?.tablet?'garpit/scan-small.webp':'garpit/scan.webp',{aniso:4}),packet(),bytes('garpit/scan-skin.bin'),
+    tex(n.ctx.small || n.ctx.quality?.tablet?'garpit/scan-small.webp':'garpit/scan.webp',{aniso:4}),packet(tex),bytes('garpit/scan-skin.bin'),
     tex('hooded/linen.webp',{data:true,aniso:4}).then(tile),tex('hooded/pores.webp',{data:true,aniso:4}).then(tile)
   ])
   map.flipY=false
@@ -306,10 +440,11 @@ export async function createSmoker(n) {
   const head=new THREE.Matrix4(), chest=new THREE.Matrix4(), idle=new THREE.Matrix4()
   const prop=cigarette(n)
   const burn={value:.24}, smile={value:0}, jaw={value:0}
+  const expression={value:new THREE.Vector4()}
   const lamps=castLight()
   const mat=new THREE.ShaderMaterial({
-    uniforms:{...lamps.uniforms,portrait:{value:map},linen:{value:linen},pores:{value:pores},light:n.ctx.dim,coal:{value:vector()},burn,smile,jaw},
-    vertexShader:BAKE_VERTEX+`
+    uniforms:{...lamps.uniforms,portrait:{value:map},linen:{value:linen},pores:{value:pores},light:n.ctx.dim,coal:{value:vector()},burn,smile,jaw,expression,headPose:{value:head}},
+    vertexShader:BAKE_VERTEX+sockets+`
       #include <skinning_pars_vertex>
       uniform float smile,jaw;
       varying vec2 st;
@@ -318,6 +453,26 @@ export async function createSmoker(n) {
         st=uv;
         rest=position;
         vec3 p=position;
+        globe=0.;
+        if(p.y>1.66 && p.y<1.74 && p.z>.085 && p.z<.139){
+          // Both corneal islands occupy their own region of the atlas.
+          globe=step(.566,uv.x)*step(uv.x,.656)*step(.685,uv.y)*step(uv.y,.728);
+          vec2 d=socket(p);
+          float blink=expression.z;
+          if(globe>.5){
+            p.z-=blink*.0021;
+          }else{
+            float spread=lidSpan(d.x);
+            float upper=smoothstep(-1.7,2.3,d.y);
+            float squeeze=blink*spread*(1.-smoothstep(5.,17.,abs(d.y)));
+            p.y+=squeeze*mix(.0021,-.0095,upper);
+            p.z+=squeeze*.0018;
+            // The brow arches first on his right, then relaxes with the laugh.
+            float brow=smoothstep(7.,21.,d.y)*(1.-smoothstep(21.,38.,d.y));
+            p.y+=expression.w*brow*(1.-smoothstep(7.,29.,abs(d.x)))*
+                 (p.x<.017?.0037:.0022);
+          }
+        }
         // The scan has a closed mouth. Separate the lips in bind space
         // before posing the neck, letting the chin follow the lower lip.
         if(p.y>1.551 && p.y<1.702 && p.z>.064){
@@ -327,9 +482,10 @@ export async function createSmoker(n) {
           vec2 d=vec2(x-.023,p.y-1.613);
           float pull=smile*front*exp(-dot(d,d)*3900.);
           vec2 cheek=vec2(x-.036,p.y-1.663);
-          p.y+=.0051*pull+.0033*smile*front*exp(-dot(cheek,cheek)*1500.)-.006*chin;
-          p.z-=.0018*chin;
-          p.x+=.0028*pull*sign(p.x-.018);
+          float lift=smile*front*exp(-dot(cheek,cheek)*1500.);
+          p.y+=(p.x<.018?.0030:.0039)*pull+.0027*lift-.005*chin;
+          p.z+=.0016*lift-.0018*chin-.0013*pull;
+          p.x+=.0023*pull*sign(p.x-.018);
         }
         vec3 transformed=p, objectNormal=normal;
         #include <skinbase_vertex>
@@ -341,13 +497,14 @@ export async function createSmoker(n) {
         receive(N);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(at,1.);
       }`,
-    fragmentShader:BAKE_FRAGMENT+`
+    fragmentShader:BAKE_FRAGMENT+sockets+`
       uniform sampler2D portrait,linen,pores;
       uniform vec3 coal;
       uniform float light,burn,jaw;
       varying vec2 st;
       varying vec3 at,N,rest,V;
       vec3 sides;
+      ${cornea}
       float wrap(sampler2D t,float k){return dot(sides,vec3(texture2D(t,rest.zy*k).r,texture2D(t,rest.xz*k).r,texture2D(t,rest.xy*k).r));}
       void main(){
         vec3 g=normalize(N),n=g,eye=normalize(V);
@@ -372,13 +529,17 @@ export async function createSmoker(n) {
         float gap=0.,mouth=0.;
         // Shade the inside of the stretched lip seam only during speech.
         if(jaw>.02 && rest.z>.103 && abs(rest.y-1.613)<.003){
-          float x=abs(rest.x-.018);
-          float y=rest.y-1.6129;
-          gap=jaw*(1.-smoothstep(.009,.024,x));
-          float inside=1.-smoothstep(.00085*gap,.0014*gap+.00035,abs(y));
-          float teeth=smoothstep(.00005,.00043,y)*(1.-smoothstep(.012,.02,x));
+          float x=abs(rest.x-.01775);
+          float y=rest.y-1.6129-.0002*cos(x*535.);
+          gap=jaw*(1.-smoothstep(.008,.024,x));
+          float inside=1.-smoothstep(.0011*gap,.0015*gap+.00025,abs(y));
+          float gapAt=abs(fract(x*(112.+730.*x)+.5)-.5);
+          float seam=(1.-smoothstep(.004,.069,gapAt))*(1.-smoothstep(.0003,.002,fwidth(x)));
+          float gum=y+.00028*(1.-.54*seam)+.00011*cos(x*750.);
+          float teeth=smoothstep(-.0002,.0002,gum)*(1.-smoothstep(.012,.021,x));
           mouth=inside*smoothstep(.02,.4,gap);
-          c=mix(c,mix(vec3(.030,.007,.006),vec3(.36,.30,.24),teeth),mouth);
+          vec3 enamel=vec3(.60,.55,.46)*(1.-.32*seam)*(1.-.42*smoothstep(.0001,.0015,y));
+          c=mix(c,mix(vec3(.030,.007,.006),enamel,teeth),mouth);
         }
         vec3 e=mix(lightAt(g,n),lightInSkin(g,n),skin);
         // The coal lights his fingers and, on each drag, the face above it.
@@ -387,17 +548,45 @@ export async function createSmoker(n) {
         e+=vec3(1.,.27,.05)*max(.06*skin,dot(n,normalize(toTip)))*.0023/(.0012+dd)*(.23+burn*1.35);
         float x=abs(rest.x-.018);
         float oil=skin*head*((1.-smoothstep(.010,.030,x))+(1.-smoothstep(.012,.034,abs(x-.047)))*.5);
-        float rough=mix(mix(.90,.72,denim),.47,skin);
-        rough=mix(rough,.50,shoe);
+        float rough=mix(mix(.88,.76,denim),.53-.085*oil+.045*near*(pore-.5),skin);
+        rough=mix(rough,.69,shoe);
         vec3 lit=c*e+gloss(n,eye,rough,.028+.012*shoe,mix(.45,.95+.7*oil,skin))*(1.-.8*mouth);
-        lit+=gloss(n,eye,.29,.028,.16+.42*oil)*skin;
+        lit+=gloss(n,eye,.31,.028,.16+.42*oil)*skin*(.23+.77*oil)*(1.-mouth);
         // Brushed cotton glows a little where the surface turns away.
-        lit+=(c*.5+.010)*e*pow(1.-max(0.,dot(n,eye)),3.)*(.42*fleece+.24*denim+.10*skin);
+        float fuzz=(.62*fleece+.29*denim)*(.8+.4*cloth);
+        lit+=(c*.5+.018)*e*pow(clamp(1.-dot(g,eye),0.,1.),3.)*(fuzz+.10*skin);
+        if(globe>.5) {
+          vec3 eyeFill=max(e,openSky(g)*.46);
+          lit=eyeLight(socket(rest),eye,rest,eyeFill,burn);
+        }else if(rest.y>1.55 && rest.y<1.75 && rest.z>.04 && skin>.001){
+          vec2 d=socket(rest);
+          float face=smoothstep(1.55,1.58,rest.y)*(1.-smoothstep(1.725,1.75,rest.y))*
+                     smoothstep(.04,.079,rest.z)*skin;
+          float fold=d.y-5.8*lidSpan(d.x);
+          float under=d.y+7.9*lidSpan(d.x);
+          float lids=1.-smoothstep(12.,18.,abs(d.x));
+          float lines=(.55*exp(-.46*fold*fold)+.15*exp(-.31*under*under))*lids;
+          float flush=exp(-.00087*dot(d-vec2(8.,-28.),d-vec2(8.,-28.)));
+          vec2 lip=vec2(x,(rest.y-1.613)*2.35);
+          float moisture=exp(-dot(lip,lip)*2800.);
+          lit*=1.-vec3(.85,1.,1.)*lines;
+          lit*=1.+skin*(vec3(.08,-.04,-.02)*flush+vec3(.09,-.07,-.02)*moisture);
+          // A broad cool bounce from the door glass beyond the brim.
+          float door=max(0.,dot(g,normalize(vec3(-.86,.05,.54))));
+          vec3 bounce=openSky(g);
+          lit+=c*bounce*vec3(.09,.177,.24)*door*face*(1.-mouth);
+          // A softer highlight around nose, cheek and philtrum in the brim's shadow.
+          vec3 halfDir=normalize(eye+normalize(vec3(-.67,.33,.8)));
+          float spec=pow(clamp(dot(n,halfDir),0.,1.),24.);
+          lit+=bounce*spec*face*(.027+.051*oil)*(1.-mouth);
+          lit+=gloss(n,eye,.27,.03,.65)*moisture*(1.-mouth);
+        }
         gl_FragColor=vec4(lit*mix(.40,1.,smoothstep(0.,.095,at.y)),1.);
         ${output}
       }`
   })
   const rig=bindPassenger(geometry,mat,skin)
+  const lashes=!n.ctx.small&&!n.ctx.quality?.tablet&&browAndLashes(rig,expression,n.ctx.dim)
   const mouth=new THREE.Object3D()
   root.add(rig.mesh,prop.root,mouth)
   // Palm stays relaxed, with the index and middle fingers pinching the paper.
@@ -431,7 +620,7 @@ export async function createSmoker(n) {
     matrix.makeRotationFromQuaternion(q)
     rotate(matrix,start,origin)
   }
-  const viewer=vector()
+  const viewer=vector(),focus=vector(),headInverse=new THREE.Matrix4()
   let held=0, yaw=0, speaking=0, laugh=0, laughTime=0, idleTime=0
   function update(dt,elapsed,phase,reveal=4.2){
     root.visible=phase==='man'
@@ -469,6 +658,7 @@ export async function createSmoker(n) {
     smile.value=n.calm ? .48 : Math.min(1.32,greeting+.29*speaking+.94*laugh)
     viewer.set(n.me.x,n.me.eye||1.52,n.me.z)
     root.worldToLocal(viewer)
+    if(lashes)lashes.visible=n.ctx.quality?.level!=='low'&&Math.hypot(viewer.x,viewer.z)<2.4
     const aim=n.calm?0:clamp(Math.atan2(viewer.x,viewer.z),-.66,.66)
     yaw+=(aim-yaw)*(time<.08?1:1-Math.exp(-dt*4.3))
     chest.makeRotationFromEuler(angles.set(.012*breath-.019*draw,.108-.061*weight+.17*yaw,.036-.051*weight))
@@ -477,6 +667,21 @@ export async function createSmoker(n) {
     const tilt=n.calm?0:.043*laugh-.034*chuckle+.012*speaking*Math.sin(time*4.6)
     head.makeRotationFromEuler(angles.set(.138+.105*nod+.01*breath-tilt,.124+yaw*.82,-.047+.042*weight+.029*chuckle))
     rotate(head,neck,w.copy(neck).applyMatrix4(chest))
+    // Catch Kai's eye as the hand drops. Looking down at the ember and
+    // blinking at the start of a chuckle both precede the head motion.
+    focus.copy(viewer).applyMatrix4(headInverse.copy(head).invert())
+    focus.sub(w.set(.017,1.69,.114)).normalize()
+    const gaze=expression.value
+    const flick=n.calm?0:smoothstep(t,2.74,2.78)*(1-smoothstep(t,3.19,3.24))
+    const dip=draw*.57+flick*.20
+    const blinkAt=x=>smoothstep(x,0,.065)*(1-smoothstep(x,.082,.221))
+    const blink=n.calm?0:Math.max(blinkAt(t-.47),blinkAt(t-2.39),blinkAt((t-6.21)%4.73),
+      blinkAt(laughTime-.08)*laugh)
+    const squint=.12*smile.value+.15*draw+.20*laugh
+    gaze.x=damp(gaze.x,clamp(focus.x*9.5-flick*.7-dip*1.38,-3.8,3.8),36,dt)
+    gaze.y=damp(gaze.y,clamp(focus.y*9.5-dip*3.9,-3.7,2.7),36,dt)
+    gaze.z=Math.min(1,Math.max(blink,squint))
+    gaze.w=n.calm?0:.69*nod+.22*speaking+.67*flick-.16*laugh
     idle.makeRotationFromEuler(angles.set(-.056,-.19,-.103+.018*breath))
     rotate(idle,rest[8],w.copy(rest[8]).applyMatrix4(chest))
     // Take a drag and lower his hand to speak. Keep the limit at the

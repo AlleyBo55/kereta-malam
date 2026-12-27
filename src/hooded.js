@@ -2,18 +2,21 @@
 // Her nightgown and T-shirt are sewn and draped by tools/cast/dress.cpp. The
 // denim skirt is from Woman Mini Skirt, lizhiqiang (CC BY 4.0). Light is baked
 // into every point and the hair is finished with Gaussian strands.
-import {BufferAttribute,BufferGeometry,CanvasTexture,DoubleSide,Mesh,RepeatWrapping,ShaderMaterial,SRGBColorSpace,Vector2} from 'three'
+import {BufferAttribute,BufferGeometry,CanvasTexture,DoubleSide,Mesh,RepeatWrapping,ShaderMaterial,SRGBColorSpace,Vector2,Vector4} from 'three'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {tex,bytes} from './load.js'
+import {sceneFiles} from './load.js'
 import {ghostUniforms} from './apparition.js'
 import {performanceUniforms} from './visitor-motion.js'
 import {performance} from './floral-acting.js'
 import {BAKE_FRAGMENT,BAKE_VERTEX,PROBE,castLight} from './cast-light.js'
 import {strandAsset,strands} from './splats.js'
+import {eyes,lidsGLSL} from './portrait-eyes.js'
+import {facialDiffusion} from './portrait-diffusion.js'
 
 const surfaceOf=b=>b>>6===1||b>>6===2
-async function decode(src){
+async function decode(src,signal,yieldDecode){
   await MeshoptDecoder.ready
+  signal?.throwIfAborted()
   const decoder=new TextDecoder()
   if(decoder.decode(src.subarray(0,8))!=='KRLROSE3') throw Error('Unknown actor format')
   const [count,size,vb,ib,meta,hairs,hb]=new Uint32Array(src.buffer,8,7), STRIDE=36
@@ -49,6 +52,22 @@ async function decode(src){
     uv[i*2]=packed[r+6]/30000*cloth
     uv[i*2+1]=packed[r+7]/30000*cloth
     tag[i]=raw[o+24]
+    // A strip on the left temple shares the skin atlas but sits 20–35 mm
+    // in front of the cheek. Tuck that lock under the groom. Its base
+    // remains on the scalp and follows bone 5 in both poses.
+    const x=bind[k],y=bind[k+1],z=bind[k+2]
+    const temple=z-.087-Math.max(y-.814,0)*.44
+    if(x<-.028&&x>-.100&&y>.740&&y<.865&&temple>0){
+      tag[i]=255
+      const fade=Math.min(1,(-x-.028)/.012,(x+.100)/.042,(y-.740)/.030,(.865-y)/.042,temple/.008)
+      const push=fade*fade*(3-2*fade)
+      bind[k]-=.021*push
+      bind[k+2]-=.007*push
+    }else if(x<-.047&&x>-.072&&y>.756&&y<.799&&z>.055&&z<.079){
+      // The inverse error on the cheek underneath would leave a black
+      // angular stain where the hair used to be in the captured pose.
+      tag[i]=0
+    }
     for(let j=0;j<4;j++){bakeA[i*4+j]=signed[o+25+j];bakeB[i*4+j]=signed[o+29+j]}
     bakeC[i]=signed[o+33]
     // Keep a posed CPU position for culling and the carriage floor contacts.
@@ -64,10 +83,15 @@ async function decode(src){
       }
     }
   }
+  // Download and decode while Kai is still walking. Leave a scheduling
+  // opportunity before the skin convolution and another before hair sorting.
+  await yieldDecode()
+  facialDiffusion(bind,tag,joint,bakeA,add('scatter',4,Int8Array,true))
   geometry.setIndex(new BufferAttribute(indices,1))
   geometry.computeBoundingSphere()
   geometry.boundingSphere.radius+=.14
-  return {geometry,rig,hair:strandAsset(fibres,hairs,clip)}
+  await yieldDecode()
+  return {geometry,rig,hair:await strandAsset(fibres,hairs,clip,yieldDecode)}
 }
 
 // What the people at Kai's startup wore. One chest print, screened in two inks.
@@ -82,16 +106,25 @@ function print() {
   const t=new CanvasTexture(canvas);t.colorSpace=SRGBColorSpace;t.anisotropy=8
   return t
 }
-export async function loadHooded(small){
+export async function loadHooded(small,signal){
+  const {tex,bytes}=sceneFiles(signal)
+  const yieldDecode=async()=>{
+    await (globalThis.scheduler?.yield?.() ?? new Promise(done=>setTimeout(done,0)))
+    signal?.throwIfAborted()
+  }
   const suffix=small?'-s':''
   const atlas=(name,data=false,tile=false)=>tex('hooded/'+name+'.webp',{data,aniso:small?2:6}).then(t=>{if(tile){t.wrapS=t.wrapT=RepeatWrapping;t.needsUpdate=true}return t})
-  const [ghost,guide,albedo,detail,denim,denimN,linen,crease,pores]=await Promise.all([
-    bytes('hooded/visitor'+suffix+'.bin').then(decode),
-    bytes('hooded/guide'+suffix+'.bin').then(decode),
+  const [visitorData,guideData,albedo,detail,denim,denimN,linen,crease,pores]=await Promise.all([
+    bytes('hooded/visitor'+suffix+'.bin'),
+    bytes('hooded/guide'+suffix+'.bin'),
     atlas('face'+suffix),atlas('face-n',true),
     atlas('denim'),atlas('denim-n',true),atlas('linen',true,true),atlas('crease',true,true),atlas('pores',true,true)
   ])
-  return {poses:[ghost.geometry,guide.geometry],hair:[ghost.hair,guide.hair],rig:ghost.rig,
+  // Keep downloads parallel but never overlap the two large mesh decodes.
+  const ghost=await decode(visitorData,signal,yieldDecode)
+  await yieldDecode()
+  const guide=await decode(guideData,signal,yieldDecode)
+  return {small,poses:[ghost.geometry,guide.geometry],hair:[ghost.hair,guide.hair],rig:ghost.rig,
     materials:{albedo:{value:albedo},detail:{value:detail},denim:{value:denim},denimN:{value:denimN},
       linen:{value:linen},crease:{value:crease},pores:{value:pores},logo:{value:print()}}}
 }
@@ -100,15 +133,15 @@ const shared=`
   uniform vec4 voiceShape,look,gesture,attention;
   uniform float human,wink;
   varying vec2 st;
-  varying float part,area;
+  varying float part,area,lipHeight;
   varying vec3 p,N,world,at,V;
   float soft(float d,float a,float b){return 1.-smoothstep(a,b,abs(d));}
   float blink(float x){return max(look.w,x>0.?wink:0.);}
-  float seam(float x){return .7352+3.1*x*x;}
-`
+  float seam(float x){return .73565+3.5*x*x+.00028*cos(327.*x);}
+`+lidsGLSL
 const vertexShader=shared+BAKE_VERTEX+`
   uniform vec2 freed;
-  attribute vec4 joint,weight;
+  attribute vec4 joint,weight,scatter;
   attribute vec3 rest;
   attribute float costume,tag;
   uniform mat4 bones[52];
@@ -118,23 +151,37 @@ const vertexShader=shared+BAKE_VERTEX+`
     part=costume;
     area=tag;
     vec3 q=p;
-    float front=smoothstep(.028,.06,p.z);
+    float front=smoothstep(.028,.06,p.z)*(1.-smoothstep(85.,130.,tag));
     float x=p.x+.0028,y=p.y-seam(x);
     float lip=soft(x,.013,.042)*soft(y,.005,.023)*front;
     float chin=(1.-smoothstep(-.003,.003,y))*smoothstep(.68,.715,p.y)*soft(x,.016,.063)*front;
     float open=voiceShape.x*(1.-voiceShape.z);
     float corner=smoothstep(.006,.028,abs(x))*lip;
-    q.y+=.002*open*lip-.0097*open*chin+corner*(.006*voiceShape.w-.005*voiceShape.y+.005*(1.-human));
-    q.x+=x*lip*(.09*voiceShape.w-.32*voiceShape.y+.19*(1.-human));
+    float smile=expression.z*(1.+.12*sign(x));
+    float curl=corner*(.006*smile-.005*voiceShape.y+.005*(1.-human));
+    q.y+=.002*open*lip-.0082*open*chin+curl;
+    lipHeight=q.y-seam(x)-curl;
+    q.x+=x*lip*(.12*smile-.32*voiceShape.y+.19*(1.-human));
     q.z+=.005*lip*voiceShape.y-.003*chin*open;
-    float eye=abs(p.x+.0013)-.0341,ey=p.y-.802;
-    float lids=soft(eye,.01,.021)*soft(ey,.006,.016)*front;
-    q.y-=(ey+.003)*lids*blink(p.x)*.81;
-    q.x+=.0018*lids*attention.x;
-    q.y+=soft(eye,.013,.03)*soft(ey-.022,.006,.018)*front*.004*attention.y;
+    float eye=abs(p.x+.0014)-.0341,ey=p.y-.802;
+    float lids=soft(eye,.011,.018)*soft(ey,.005,.010)*front;
+    // A slight recess behind the fitted tear film. The upper lid follows
+    // it down. The cheek movement stops short of the lower lid margin.
+    q.z-=.00074*lids;
+    q.y-=.00135*blink(p.x)*soft(eye,.010,.019)*soft(ey-.009,.003,.009)*front;
+    float cheek=soft(eye-.008,.006,.027)*soft(ey+.032,.005,.025)*front;
+    q.y+=.0034*smile*cheek;
+    q.z+=.0015*smile*cheek;
+    q.y+=soft(eye,.013,.03)*soft(ey-.022,.006,.014)*front*.004*expression.w;
     float ribs=soft(p.y-.48,.07,.19)*soft(p.x,.115,.155);
     q.z+=.009*gesture.x*ribs*smoothstep(-.015,.07,p.z);
     q.x+=.025*gesture.x*ribs*p.x;
+    // Preserve the waist and cuff. Only tuck the hidden upper arm in
+    // towards the humerus when the pointing gesture raises the sleeve.
+    if(human>.5&&costume<.5&&joint.x==7.){
+      vec2 axis=mix(vec2(.142,-.058),vec2(.241,-.050),(.579-p.y)/.273);
+      q.xz=mix(q.xz,axis,.87*freed.x*smoothstep(.368,.441,p.y));
+    }
     mat4 skin=bones[int(joint.x)]*weight.x+bones[int(joint.y)]*weight.y+
       bones[int(joint.z)]*weight.z+bones[int(joint.w)]*weight.w;
     N=normalize(mat3(skin)*normal);
@@ -142,6 +189,13 @@ const vertexShader=shared+BAKE_VERTEX+`
     world=(modelMatrix*vec4(at,1.)).xyz;
     V=transpose(mat3(modelMatrix))*(cameraPosition-world);
     receive(N);
+    if(p.y>.678&&costume<.5){
+      vec3 diff=scatter.x*uSH[0]+scatter.y*uSH[1]+scatter.z*uSH[2]+scatter.w*uSH[3];
+      // Red light reaches farther through the dermis. Limit the correction
+      // to the existing direct shadow so faint details retain contrast.
+      diff*=.72*mix(vec3(.36,.26,.18),vec3(.78,.42,.19),human);
+      vBake.rgb+=clamp(diff,-vBake.rgb*.25,.027+vBake.rgb*.72);
+    }
     // A lifted arm takes its baked shadow with it.
     if(costume>.5&&tag<3.5&&at.y<1.33){
       float lifted=dot(freed,vec2(smoothstep(.02,.10,at.x+.02),smoothstep(-.02,-.10,at.x+.02)))*(1.-smoothstep(1.22,1.33,at.y));
@@ -271,10 +325,13 @@ const fragmentShader=shared+BAKE_FRAGMENT+`
       }
       n=relief(g,at,fine,1.);
       vec3 e=lightAt(g,n);
-      float rim=pow(1.-max(0.,dot(n,eye)),2.6);
+      float rim=pow(clamp(1.-dot(g,eye),0.,1.),2.6);
       // Thin cotton lets some of the light on the far side through.
-      vec3 through=around(-g,.6667,.25)*(gown?.16:.10)*c;
-      lit=c*(e+through)+c*e*rim*sheen+gloss(n,eye,rough,.035,mix(.35,1.3,wet));
+      vec3 through=around(-g,.6667,.25)*(gown?.14:.075)*(1.-.8*wet);
+      // Keep the weave in the diffuse term. Only exposed dry fibres
+      // catch the soft fringe of the tube along the sleeve.
+      float nap=rim*sheen*(.55+.75*thread)*(1.-wet);
+      lit=c*(e+through)+(c*.72+.065)*e*nap+gloss(n,eye,rough,.032,mix(.32,1.16,wet));
     }else{
       vec3 c=texture2D(albedo,st).rgb;
       float strand=smoothstep(105.,150.,area);
@@ -284,19 +341,33 @@ const fragmentShader=shared+BAKE_FRAGMENT+`
       float x=p.x+.0028,y=p.y-seam(x);
       vec2 e2=vec2(abs(p.x+.0014)-.0341,p.y-.8022);
       float lid=blink(p.x),jaw=voiceShape.x*(1.-voiceShape.z);
-      float shadow=soft(x,.016,.026-.004*voiceShape.y);
-      float oval=1.-smoothstep(.0001,.0021,abs(y)-(.001+.0024*jaw)*max(0.,1.-x*x*2300.));
-      float split=oval*shadow*face*smoothstep(.05,.37,jaw);
-      float eyeball=soft(e2.x,.0105,.0165)*soft(e2.y+.0006,.0035,.0062)*face*(1.-lid);
+      float arc=max(0.,1.-pow(abs(x)/(.022-.005*voiceShape.y),2.));
+      float gap=lipHeight+.0031*jaw;
+      float split=(1.-smoothstep(-.00015,.00098,abs(gap)-(.00034+.0057*jaw)*arc))*
+        soft(x,.014,.023-.004*voiceShape.y)*face*smoothstep(.04,.25,jaw);
+      float orbit=face*(1.-smoothstep(.085,.089,p.z));
+      float eyelid=soft(e2.x,.013,.018)*soft(e2.y,.006,.011)*orbit;
+      float crest=soft(p.x,.016,.040)*smoothstep(.075,.085,p.z)*human;
+      float roots=p.y+.18*abs(x)+.0019*texture2D(pores,vec2((p.x+p.y*.27)*3.6,p.y*.42)).r;
       if(strand>.5){
         // The shell under the strands stays dark and matt.
         vec3 root=human<.5?vec3(.0065,.0070,.0080):vec3(.034,.0165,.0105);
-        c=root*(.55+1.3*l);
+        // Under the strand layer, break up the solid cap along the
+        // growth direction. Anchor the marks in bind space through turns.
+        float fibre=texture2D(pores,vec2((p.x+p.z*.43)*6.7,p.y*.35)).g;
+        float crown=smoothstep(.862,.882,p.y)*soft(p.x,.021,.050);
+        // Sweep fine strands away from the parting instead of showing a
+        // flat polygon where the two curtains of hair diverge.
+        float arc=p.y+.52*abs(p.x)+.17*p.z;
+        float child=noise2(vec2(1450.*arc,113.*p.x));
+        float parting=soft(p.x+.002+.00034*sin(530.*p.y),.00014,.00156);
+        c=root*mix(.48+1.26*l+.28*fibre,.32+.84*child+parting*1.74,crown);
         vec3 e=lightAt(g,n);
-        lit=c*e*(human<.5?1.4:2.1)+gloss(n,eye,.60,.018,.14)*(human<.5?.5:.12);
+        lit=c*e*(human<.5?1.4:2.1)+gloss(n,eye,.60,.018,.14)*(human<.5?.5:.12)*(1.-.46*crown);
+        lit+=e*crest*soft(roots-.874,.0018,.007)*vec3(.117,.041,.024)*(.46+child);
       }else{
         float h=skinHeight(33.),h2=skinHeight(83.),mottle=cloud(p.xy*31.+p.z*19.),fleck=cloud(p.xz*77.+p.y*43.);
-        n=relief(n,at,(h*.00017+h2*.00006)*near*(1.-.8*eyeball),1.);
+        n=relief(n,at,(h*.00017+h2*.00006)*near*(1.-.5*eyelid),1.);
         float rough=.50,oil=face*(soft(p.x,.012,.034)*smoothstep(.76,.80,p.y)+soft(p.x,.010,.021)*soft(p.y-.765,.012,.035));
         float lips=soft(x,.019,.027)*soft(y,.0045,.0105)*face;
         if(human<.5){
@@ -327,33 +398,86 @@ const fragmentShader=shared+BAKE_FRAGMENT+`
           c=mix(c,vec3(.085,.007,.005),gore*.85);
           rough=mix(.44,.26,max(track,gore));oil*=.6;
         }else{
-          c=pow(c,vec3(1.06))*vec3(.93,.86,.80);
+          c=pow(c,vec3(1.035))*vec3(.97,.9,.86);
+          c*=1.-.62*crest*smoothstep(.869,.880,roots);
           c*=mix(vec3(1.03,1.,.98),vec3(.95,.90,.87),mottle);
           float flush=face*(soft(abs(p.x)-.040,.008,.026)*soft(p.y-.768,.010,.030)+.8*soft(p.x,.006,.016)*soft(p.y-.768,.006,.016));
           float joints=smoothstep(.33,.40,abs(p.x))*.5;
           c*=mix(vec3(1.),vec3(1.05,.83,.78),clamp(flush+joints,0.,1.)*.55);
           c*=1.-.10*smoothstep(.58,.70,fleck)-.07*(1.-h)*near;
-          // The upper lid folds down over the eye with a curved lash line.
-          float curve=e2.y+.0046-38.*e2.x*e2.x*.16;
-          float shut=soft(e2.x,.0135,.0185)*soft(e2.y,.0062,.0115)*face*lid;
-          c=mix(c,vec3(.56,.315,.235)*(.9+.2*fleck),shut*.88);
-          c=mix(c,vec3(.022,.010,.008),soft(curve,.0003,.0013)*soft(e2.x,.0125,.0170)*face*lid);
-          rough=mix(rough,.30,lips);
+          // Repaint only the photographed eye opening. The moving cornea,
+          // lash roots and wet line share this same angular eyelid profile.
+          float u=e2.x/.0146;
+          vec2 lidDist=e2.y-.001*lidBounds(u,sign(p.x),lid);
+          float margin=soft(u,.94,1.12)*orbit;
+          float shadowLid=soft(lidDist.y-.0015,.0003,.0041)*margin;
+          vec3 skin=vec3(.835,.383,.244)*(.88+.12*fleck)*mix(1.,.73,smoothstep(.45,1.16,u));
+          c=mix(c,skin,eyelid);
+          c*=1.-.52*shadowLid;
+          c=mix(c,vec3(.022,.010,.008),soft(lidDist.y,.00045,.00142)*margin*smoothstep(-1.,-.54,u));
+          c*=mix(vec3(1.),vec3(.62,.46,.42),soft(lidDist.x,.0003,.0026)*margin);
+          // Local colour and roughness vary independently. The bridge
+          // stays cooler than the cheeks, and the lower lip is moister.
+          float bridge=soft(x,.003,.009)*soft(p.y-.782,.01,.023)*face;
+          float cheek=soft(abs(x)-.039,.009,.027)*soft(p.y-.783,.004,.020)*face;
+          // Pores break up the reflected lobe. Tiny pigment clusters also
+          // cross the nose, but only resolve at portrait scale.
+          float freckles=smoothstep(.65,.79,.51*fleck+.32*(1.-h)+.17*h2)*near;
+          c*=mix(vec3(1.),vec3(.66,.44,.35),freckles*(cheek+.61*bridge));
+          c*=vec3(1.)+vec3(.033,.06,.055)*bridge+vec3(.05,-.015,-.016)*cheek;
+          float fold=soft(lidDist.y-.0034,.00024,.00134)*margin;
+          c*=1.-fold*.23*(1.-lid);
+          float salt=soft(lidDist.x+.0009,.00022,.00092)*margin*(1.-lid);
+          c+=vec3(.20,.11,.084)*salt;
+          float roll=soft(lidDist.x+.0033,.00048,.0024)*margin;
+          c*=1.+.058*roll;
+          // Follow the brow arch with strokes that lean out towards the temple.
+          float arch=e2.y-.0208-.16*e2.x+6.*e2.x*e2.x;
+          float brow=soft(arch,.0028,.0054)*soft(e2.x,.012,.022)*face;
+          float hairs=noise2(vec2(1150.*(e2.x-arch*(1.2+44.*e2.x)),arch*101.));
+          c*=1.-brow*near*(hairs-.32)*.49;
+          float grooves=noise2(vec2((x+.23*y)*1110.,y*175.));
+          c*=1.-.18*(grooves-.32)*lips*near;
+          c+=vec3(.035,.012,.006)*soft(y+.0043,.0006,.0023)*lips*near;
+          rough=mix(rough+.076*(h-.5)*near-.092*bridge-.055*cheek,.29+.10*smoothstep(-.004,.003,y),lips);
         }
-        float tooth=smoothstep(.33,.81,jaw)*smoothstep(.0001,.0016,y)*soft(x,.011,.018);
-        c=mix(c,mix(vec3(.020,.003,.005),vec3(.42,.36,.29),tooth*(.24+.76*human)),split);
-        vec3 e=mix(lightInSkin(g,n),lightAt(g,g),eyeball);
-        rough=mix(rough,.09,eyeball*(human<.5?.9:1.));
+        // Jaw displacement is interpolated in posed millimetres here.
+        // Keep the upper incisors still as the lower lip follows the jaw.
+        if(split>0.){
+          float xMM=abs(x+.00038)*1000.;
+          float t=xMM/(8.2-.095*xMM);
+          float side=abs(fract(t)-.5)*2.;
+          float edge=side*side*side;
+          float cut=lipHeight*1000.+1.43-edge*.40+sin(xMM*.64)*.13-xMM*.065;
+          float tooth=smoothstep(-.39,.28,cut)*soft(x,.011,.018)*smoothstep(.19,.62,jaw);
+          float translucence=(1.-.26*edge)*(1.-.46*smoothstep(.21,3.3,cut));
+          vec3 enamel=vec3(.89,.59,.424)*translucence*(1.-.35*smoothstep(7.,16.,xMM));
+          float tongue=(1.-smoothstep(-.0057,-.0038,lipHeight))*soft(x,.004,.014);
+          vec3 inside=vec3(.041,.004,.006)+vec3(.22,.031,.029)*tongue;
+          c=mix(c,mix(inside,enamel,tooth*human),split);
+        }
+        vec3 e=lightInSkin(g,n);
         lit=c*e;
-        lit+=gloss(n,eye,rough,.028,.95+.8*oil+1.2*eyeball)*(1.-.85*split);
-        lit+=gloss(n,eye,rough*.58,.028,.18+.42*oil);
+        // The underside of the nose is occluded even where the captured
+        // normal map bends sharply at the nostril and would show a blue rim.
+        float nose=face*soft(x,.013,.019)*soft(p.y-.759,.002,.007);
+        float shine=(1.-.96*nose)*(1.-.88*split);
+        lit+=gloss(n,eye,rough,.028,.88+.64*oil)*shine;
+        // A second, tighter lobe only on moist skin. Keep the upper lid
+        // shadow on the eye and the corners of the mouth dark.
+        lit+=gloss(n,eye,rough*.64,.028,.18+.42*oil)*(.24+.76*max(oil,lips))*shine;
+        // Broad light from the window side, ragged at the hairline.
+        float wrap=face*human*smoothstep(-.38,.82,dot(n,normalize(vec3(-.78,.29,.45))));
+        lit+=wrap*vec3(.105,.17,.20)*c*e;
+        // Warm light back into the cheeks from below. Moist parts of the
+        // lip and cheek catch broad fluorescent panels, broken by pores.
+        float broad=pow(max(0.,dot(normalize(eye+vec3(-.54,.26,.80)),n)),13.);
+        float catchLip=soft(y+.004,.00065,.0026)*lips*(1.-split);
+        lit+=e*vec3(.084,.058,.045)*catchLip*(.44+h);
+        lit+=human*face*shine*vec3(.028,.024,.021)*broad*(.26+h)*clamp(e.g*3.,.08,.9);
+        lit+=human*face*vec3(.017,.009,.003)*c*soft(p.y-.774,.020,.066);
         // Fine down catches the light along the outline.
         lit+=c*e*pow(1.-max(0.,dot(g,eye)),4.)*.16;
-        if(human<.5){
-          vec2 pupil=e2-vec2(.0014*attention.x*sign(x),.0004);
-          float spark=soft(length(pupil),.0007,.0021);
-          lit+=face*(1.-lid)*spark*vec3(.30,.37,.34)*(.30+1.2*uApparition.y);
-        }
       }
     }
     if(human<.5){
@@ -369,11 +493,30 @@ const fragmentShader=shared+BAKE_FRAGMENT+`
 const GAIN=[5.2,5.6]
 export function hoodedActor(n,assets,kind){
   const light=castLight(), geometry=assets.poses[kind]
-  const uniforms={...assets.materials,...ghostUniforms,...performanceUniforms,...light.uniforms,human:{value:kind},wink:{value:0},freed:{value:new Vector2()}}
+  const expression=new Vector4()
+  const uniforms={...assets.materials,...ghostUniforms,...performanceUniforms,...light.uniforms,human:{value:kind},wink:{value:0},freed:{value:new Vector2()},expression:{value:expression}}
   const body=new Mesh(geometry,new ShaderMaterial({vertexShader,fragmentShader,side:DoubleSide,uniforms}))
-  body.userData.act=performance(assets.rig,body,!!kind)
-  const hair=strands(assets.hair[kind],{...light.uniforms,bones:uniforms.bones},{ghost:!kind})
-  body.add(hair)
+  const pose=performance(assets.rig,body,!!kind)
+  body.userData.act=frame=>{
+    pose(frame)
+    const {t,amount,point,nod,offer,w}=frame
+    const {attention,voiceShape}=uniforms
+    // A short glance away and back as she gathers her thoughts. Keep the
+    // ghost's fixation steady. Reduced-motion mode damps the cue.
+    const gaze=t%7.72
+    const glance=amount*kind*Math.max(0,Math.min(1,(gaze-3.15)*11,(3.73-gaze)*8))
+    const thanks=kind*(w.gratitude??0)
+    expression.set(
+      attention.value.x*1.18-glance*1.42+point*1.9,
+      .32-glance*.81-offer*.85,
+      voiceShape.value.w+.18*nod+.16*thanks,
+      attention.value.y+.23*glance+.19*thanks
+    )
+  }
+  const hair=strands(assets.hair[kind],{
+    ...light.uniforms,bones:uniforms.bones,attention:uniforms.attention,gesture:uniforms.gesture
+  },{ghost:!kind,quality:n.ctx.quality})
+  body.add(hair,eyes(body,assets.small))
   // The tubes over her head flicker, and the light on her goes with them.
   const probe=PROBE.shadow
   body.userData.light=()=>{

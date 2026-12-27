@@ -180,12 +180,13 @@ export function platformSide(scene,train,doors,steel,ctx) {
       uniform vec2 uDoor;
       attribute float aLeaf;
       varying vec3 vColor, vP;
-      varying vec2 vSteel;
+      varying vec2 vSteel, vPanel;
       void main(){
         vec3 transformed=position;
         ${DOOR_SLIDE}
         vColor=color;
         vSteel=position.zy;
+        vPanel=vec2(transformed.z,aLeaf);
         if(abs(position.z)>${END}) vSteel.x+=1.49-position.x;
         vP=(instanceMatrix*vec4(transformed,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
@@ -194,33 +195,66 @@ export function platformSide(scene,train,doors,steel,ctx) {
     fragmentShader:`
       uniform sampler2D uSteel, uNoise;
       varying vec3 vColor, vP;
-      varying vec2 vSteel;
+      varying vec2 vSteel, vPanel;
       void main(){
         vec3 view=normalize(cameraPosition-vP);
         float y=vP.y, z=vP.z;
-        float edge=abs(mod(z,4.82)-2.41);
-        float grain=texture2D(uSteel,vSteel*vec2(.55,.78)).g;
-        float stain=texture2D(uSteel,vSteel*vec2(1.6,.18)).r;
-        vec3 wear=texture2D(uNoise,vSteel*vec2(.31,.029)).rgb-.5;
-        float smudge=texture2D(uNoise,vSteel*.062).r-.5;
-        float lamp=.60+.40*cos(z*1.57-.64);
-        // Broad highlights follow the eye across brushed, slightly bowed panels.
-        float band=y-view.y*.91+.012*wear.x+.015*smudge;
-        float column=abs(mod(z-view.z*2.8,4.)-2.+.06*wear.b);
-        float light=(.20+.23*lamp)*(.20+.80*smoothstep(-.32,1.73,y));
-        light+=.26*exp(-6.*abs(band-1.86))+.11*exp(-12.*abs(band-.72));
-        light*=.62+.38*smoothstep(.06,.48,column);
-        light*=.55+.45*smoothstep(0.,.052,abs(edge-.65)+max(y-1.9,0.));
-        float seal=abs(mod(vSteel.x,4.82)-2.41)+max(y-1.9,0.);
+        // The jamb stays on this carriage. The weathering and the centre
+        // seam travel on the leaf. Adjacent car pitches are not a multiple
+        // of the door spacing, so never use world Z for either one.
+        float edge=abs(mod(vPanel.x,4.82)-2.41), leaf=abs(vPanel.y);
+        float centre=abs(mod(vSteel.x,4.82)-2.41);
+        float jamb=abs(edge-.65)+max(y-1.9,0.);
+        float seal=centre+max(y-1.9,0.);
         float header=abs(y-1.9)+max(edge-.65,0.);
+        vec2 uv=vSteel+vec2(.37,.15)*vPanel.y;
+        float grain=texture2D(uSteel,uv*vec2(.49,.78)).g;
+        float stain=texture2D(uSteel,uv*vec2(1.6,.18)).r;
+        vec3 wear=texture2D(uNoise,uv*vec2(.31,.029)).rgb-.5;
+        float smudge=texture2D(uNoise,uv*.062).r-.5;
+
+        // Signed distance from the actual rounded window outlines above.
+        // Glazing beads shade the steel and trap rain at the lower corners.
+        float side=abs(vSteel.x);
+        float outer=step(7.88,side);
+        float bay=abs(side-mix(4.82*floor(side/4.82+.5),8.76,outer));
+        vec2 pane=vec2(mix(bay,abs(centre-.325),leaf),y-mix(1.355,1.27,leaf));
+        vec2 halfPane=mix(vec2(mix(1.02,.49,outer),.435),vec2(.18,.44),leaf);
+        float radius=mix(.05,.15,leaf);
+        vec2 q=abs(pane)-halfPane+radius;
+        float frame=length(max(q,0.))+min(max(q.x,q.y),0.)-radius;
+        float rim=1.-smoothstep(.0,.044,abs(frame));
+        float drip=(1.-smoothstep(.002,.060,abs(q.x-.48*radius)))
+                  *smoothstep(-.05,.02,-pane.y-halfPane.y)
+                  *(1.-smoothstep(.02,.47,-pane.y-halfPane.y));
+        float metal=smoothstep(.12,.42,vColor.g);
+        float lamp=.60+.40*cos(z*1.57-.64);
+        // A shallow roll where the steel turns into the seals breaks up
+        // the brushed reflection of the platform canopy and upright posts.
+        float roll=.044*rim+.052*(1.-smoothstep(0.,.085,min(jamb,seal)));
+        float band=y-view.y*.91+.016*wear.x+.029*smudge+roll*clamp(pane.y*4.,-1.,1.)+.034*leaf;
+        float column=abs(mod(z-view.z*2.8+.08*wear.b+.18*smudge+roll*clamp(view.z*6.,-2.,2.),4.)-2.);
+        float light=(.20+.23*lamp)*(.20+.80*smoothstep(-.32,1.73,y));
+        float canopy=.24*exp(-5.*abs(band-1.86))+.13*exp(-10.*abs(band-.72));
+        float strip=1.-smoothstep(.0,.115,abs(band-1.91));
+        light+=canopy*(.60+.4*metal)+.16*strip*metal*lamp;
+        light*=.57+.43*smoothstep(.05,.56,column);
+        light*=.55+.45*smoothstep(0.,.052,jamb);
         light*=.48+.52*smoothstep(0.,.055,min(header,seal));
-        light*=.31+.9*grain+.36*stain+.10*wear.y+.13*smudge;
+        light*=1.-.28*rim-.11*drip;
+        light*=.31+.9*grain+.36*stain+.14*wear.y+.16*smudge;
         // The fluted sides of the recess receive less light than the guards.
         light*=.38+.62*smoothstep(.76,1.47,vP.x);
         // Fade down the length of the platform into the unlit end of the line.
         float dist=max(0.,length(cameraPosition-vP)-4.);
-        vec3 tint=mix(vec3(.83,.94,.96),vec3(1.06,.84,.67),exp(-3.*column));
-        vec3 c=vColor*tint*light*exp(-dist*(.055+.001*dist));
+        vec3 tint=mix(vec3(.81,.93,.97),vec3(1.01,.87,.73),exp(-3.*column));
+        // Road film is strongest near the bogies and drains below seals.
+        float dirt=(1.-smoothstep(.03,.60,y))*(.6+.55*wear.r)+.45*drip;
+        tint*=1.-vec3(.09,.15,.23)*dirt;
+        vec3 c=vColor*tint*light;
+        // A narrow reflected edge survives on the rubber glazing beads.
+        c+=vec3(.018,.021,.024)*(1.-metal)*rim*lamp;
+        c*=exp(-dist*(.055+.001*dist));
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

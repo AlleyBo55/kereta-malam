@@ -1,3 +1,4 @@
+import { applyHorrorGrade } from './horror-grade.js'
 import * as THREE from 'three';
 import { WATER_LENS, wetLens } from './swim.js';
 const E = new THREE.Euler(), FULL = 'varying vec2 u0; void main(){ u0=uv; gl_Position=vec4(position.xy,0.,1.); }', Y = 'const vec3 Y=vec3(.2126,.7152,.0722);';
@@ -185,16 +186,36 @@ const LITE_IMAGE = `
     ${GRADE}
   }`;
 // The night ride resolves at the scene's native resolution. Retain the
-// light meter and real water refraction without temporal averaging, focus
+// carriage exposure and water refraction without temporal averaging, focus
 // hunting, channel offsets or barrel distortion. A lens adds halation around
 // lamps and a fine grain. In Kai's office, where every surface writes its
 // distance to alpha, it also focuses on what he is looking at.
 const CLEAR_IMAGE = `
   varying vec2 u0;
-  uniform sampler2D t,ae,nz;
+  uniform sampler2D t,nz,lo;
   uniform vec2 px;
   uniform float asp,gain,ex;
+  uniform bool economy;
   ${Y}
+  // The transfer curve and highlight rolloff are already baked in here.
+  // Fit a split tone inside the existing pass, before grain and the wet lens.
+  uniform vec3 shadowTint, lampTint;
+  uniform vec4 printControls; // strength, desaturation, contrast, grain
+  uniform vec3 density;
+  vec3 nightPrint(vec3 rgb) {
+    float y=clamp(dot(rgb,Y),0.,1.);
+    float envelope=4.*y*(1.-y);
+    float lamp=smoothstep(.32,.83,y);
+    // Protect the red stripe, dark reds and the warm side of faces.
+    float warm=smoothstep(.022,.135,rgb.r-rgb.g)*density.z;
+    vec3 tint=mix(shadowTint,lampTint,lamp)*(1.-.88*warm);
+    float curve=(y-.39)*printControls.z;
+    vec3 ink=rgb+(vec3(y)-rgb)*printControls.y*(1.-.8*warm);
+    ink+=envelope*(tint+curve);
+    // Compress the print range without burying edges in the blacks.
+    ink=ink*(1.-density.x-density.y)+density.x;
+    return mix(rgb,clamp(ink,0.,1.),printControls.x);
+  }
   float hs(vec2 p) {
     vec3 q=fract(vec3(p.xyx)*.1031);
     q+=dot(q,q.yzx+33.33);
@@ -202,18 +223,26 @@ const CLEAR_IMAGE = `
   }
   uniform vec4 lens;
   ${WATER_LENS}
-  // Light spreads in the emulsion: tight and neutral, then wide and warm.
-  vec3 halo(vec2 u,float top){
-    vec3 s=vec3(0.);
-    for(int i=0;i<4;i++){
-      float l=top-6.6+float(i)*1.05,k=exp2(l)*.62;
-      vec2 a=px*k;
-      vec3 q=min(textureLod(t,u+a*vec2(1.,.4),l).rgb,vec3(7.))+min(textureLod(t,u+a*vec2(-.4,1.),l).rgb,vec3(7.))
-            +min(textureLod(t,u+a*vec2(-1.,-.4),l).rgb,vec3(7.))+min(textureLod(t,u+a*vec2(.4,-1.),l).rgb,vec3(7.));
-      q*=.25;
-      s+=q*smoothstep(.15,1.5,dot(q,Y))*mix(vec3(.030,.030,.031),vec3(.036,.021,.012),float(i)/3.);
-    }
-    return s;
+  // The small pipeline already has a quarter-resolution meter feed.
+  // Reuse it for local lamp glow. No additional render targets or passes.
+  vec3 halo(vec2 u,float top,vec3 neighbours){
+    #ifdef COMPACT
+      vec3 lamp=textureLod(lo,u,clamp(top-9.,.0,1.6)).rgb;
+      return lamp*smoothstep(.34,1.24,dot(lamp,Y))*.046;
+    #else
+      // A mid-ride downshift can reuse the four edge taps. Do not build a
+      // full-size mip pyramid or compile a new shader at a time of stress.
+      if(economy) return min(neighbours,vec3(6.))*smoothstep(.34,1.24,dot(neighbours,Y))*.045;
+      vec3 s=vec3(0.);
+      for(int i=0;i<2;i++){
+        float l=top-7.7+float(i)*2.18;
+        vec2 a=px*exp2(l)*.5;
+        vec3 q=(textureLod(t,u+a,l).rgb+textureLod(t,u-a,l).rgb+
+                textureLod(t,u+vec2(a.x,-a.y),l).rgb+textureLod(t,u-vec2(a.x,-a.y),l).rgb)*.25;
+        s+=min(q,vec3(6.))*smoothstep(.28,1.62,dot(q,Y))*mix(vec3(.062,.065,.064),vec3(.041,.033,.021),float(i));
+      }
+      return s;
+    #endif
   }
   #ifndef COMPACT
   // Gather over a disc. Nearer, sharper things keep their edges.
@@ -222,10 +251,11 @@ const CLEAR_IMAGE = `
     // Autofocus on the middle of the picture, in dioptres.
     for(int i=0;i<5;i++) at+=.2/max(.45,textureLod(t,vec2(.5,.46)+vec2(float(i-2)*.05,i%2==0?0.:-.05),5.).a);
     float mine=clamp(abs(1./max(.3,here)-at)*lens.x,0.,1.);
-    float widest=.0052/px.y;
+    if(mine<.09) return c;
+    float widest=.0035/px.y;
     vec3 sum=c; float n=1.;
-    for(int i=0;i<22;i++){
-      float f=sqrt((float(i)+.5)/22.),a=float(i)*2.39996;
+    for(int i=0;i<12;i++){
+      float f=sqrt((float(i)+.5)/12.),a=float(i)*2.39996;
       vec2 o=vec2(cos(a),sin(a))*f*widest;
       vec4 q=textureLod(t,u+o*px,max(0.,far+.35*mine));
       float blur=clamp(abs(1./max(.3,q.a)-at)*lens.x,0.,1.);
@@ -238,40 +268,39 @@ const CLEAR_IMAGE = `
   #endif
   void main(){
     vec2 u=skim(u0,u0);
-    float ev=texelFetch(ae,ivec2(0),0).r;
-    #ifdef COMPACT
-      ev=ev*14.-10.;
-    #endif
-    float exposure=exp2(clamp((log2(.215)-ev)*.45,-.69,1.45)*.74);
     vec4 raw=textureLod(t,u,0.);
     vec3 c=raw.rgb;
     vec2 dx=vec2(px.x,0.), dy=vec2(0.,px.y);
     vec3 neighbours=.25*(textureLod(t,u+dx,0.).rgb+textureLod(t,u-dx,0.).rgb+
                          textureLod(t,u+dy,0.).rgb+textureLod(t,u-dy,0.).rgb);
     float detail=clamp(dot(c-neighbours,Y)/(.047+dot(c,Y)),-.16,.16);
-    c*=1.+mix(.59,.22,lens.w)*detail;
+    c*=1.+mix(.27,.22,lens.w)*detail;
     #ifndef COMPACT
       if(lens.x>0.) c=focused(u,c,raw.a);
-      c+=halo(u,log2(1./px.y))*mix(.55,1.35,lens.w);
     #endif
-    vec2 r=2.*(u0-.5);
-    c*=gain*ex*exposure*mix(vec3(.902,1.01,1.084),vec3(1.075,1.,.905),lens.w)*(1.-mix(.13,.34,lens.w)*smoothstep(.2,1.68,dot(r,r)));
+    c+=halo(u,log2(1./px.y),neighbours)*mix(.48,.95,lens.w);
+    // The colour of each bay already comes from its fixtures. Use one
+    // white balance across the frame, including the edges during a turn.
+    c*=gain*ex*lens.y*mix(vec3(.985,1.,1.022),vec3(1.075,1.,.905),lens.w);
     vec3 v=mix(c*4.5,1.099*pow(max(c,1e-5),vec3(.45))-.099,step(.018,c));
     float hi=max(v.r,max(v.g,v.b)), knee=.76;
     float compressed=knee+.24*(1.-exp(-max(hi-knee,0.)/.24));
     v*=min(1.,compressed/max(hi,.001));
     v=mix(v,vec3(1.),smoothstep(1.17,2.65,hi)*.67);
     float lum=dot(v,Y);
-    vec3 o=mix(vec3(lum),v,.93);
-    o=mix(o,o*o*(3.-2.*o),.19);
+    // Retain fabric and painted metal in the shadows. Desaturate only
+    // the darkest values, where the colour response falls away first.
+    vec3 o=mix(vec3(lum),v,mix(.72+.21*smoothstep(.035,.42,lum),.93,lens.w));
+    o=mix(o,o*o*(3.-2.*o),mix(.15,.19,lens.w));
     // Old colour stock: lifted, slightly teal blacks and creamy whites.
     vec3 stock=o*vec3(.955,.93,.865)+vec3(.030,.034,.036)*(1.-o);
     stock=mix(vec3(dot(stock,Y)),stock,1.06);
-    o=mix(o+vec3(.009,.013,.017)*(1.-smoothstep(.0,.35,lum)),stock,lens.w);
+    o=mix(o+vec3(.014,.016,.019)*(1.-smoothstep(.0,.26,lum)),stock,lens.w);
+    o=nightPrint(o);
     // Grain sits in the midtones and is finer than a letter on the screens.
     vec2 g=gl_FragCoord.xy/256.+lens.z*vec2(.7548,.5698);
     vec3 n1=textureLod(nz,g,0.).rgb-.5,n2=textureLod(nz,g*.53+.37,0.).rgb-.5;
-    float amount=mix(.016,.040,lens.w)*(.35+1.3*sqrt(max(0.,lum))*(1.-.75*lum));
+    float amount=printControls.w*mix(.012,.019,lens.w)*(.35+1.3*sqrt(max(0.,lum))*(1.-.75*lum));
     o+=amount*(vec3(n1.r+n2.g)*.85+(n1-n1.r)*.22);
     if(swim.w>0.) o=throughWater(o);
     gl_FragColor=vec4(o*step(.0001,gain),1.);
@@ -304,11 +333,9 @@ export class Film {
                    +min(textureLod(t,vec2(.66,.48),6.).rgb,vec3(1.15))*.27;
           m+=dot(spot,Y)*.56; float q=log2(max(m,.0015)); if(dt>=1.){ gl_FragColor=vec4(q,0.,q,q); return; }
           float z=mix(q,a.z,exp(-dt*15.)), e=z-a.x, w=e>0.?9.8:3.5; a.y+=(w*w*e-2.*mix(.83,1.,calm)*w*a.y)*dt; a.x+=a.y*dt; gl_FragColor=vec4(a.xy,z,mix(z,a.w,exp(-dt*.5))); return; }
-        #ifndef EXPOSURE_ONLY
         vec4 b=texelFetch(p,ivec2(1,0),0);
         float d=D(.5,.5)*.3+D(.42,.55)*.2+D(.58,.55)*.2+D(.5,.4)*.3; if(dt>=1.){ gl_FragColor=vec4(d,0.,0.,0.); return; }
         float dark=1.-smoothstep(-5.4,-4.4,a.z), h=dark>.5?b.z+dt:b.z*exp(-dt*7.), go=d+(1.-calm)*dark*smoothstep(.3,.8,h)*(.14*sin(h*2.3)+.05*sin(h*6.1)), e=go-b.x, w=10.; b.y+=(w*w*e*smoothstep(.04,.22,abs(e)+abs(b.y)*.1)-2.*mix(.78,1.,calm)*w*b.y)*dt; b.x+=b.y*dt; gl_FragColor=vec4(b.xy,h,max(0.,abs(d-b.x)-.14)*(1.-calm));
-        #endif
       }`);
     // ---- light that lands where it should not: a tight halo, a soft one, the haze over the whole glass, and the sensor's columns
     this.lo = tgt(1)[0]; this.lm = mat({ t, px, asp, vh }, `varying vec2 u0; uniform sampler2D t; uniform vec2 px; uniform float asp,vh; ${Y} vec3 T(vec2 o,float r,float l){ vec3 c=min(textureLod(t,u0+o*r*vec2(1./asp,1.),l).rgb,vec3(14.)); return c*(1.+2.10*smoothstep(.77,3.1,dot(c,Y))); }
@@ -362,18 +389,23 @@ export class Film {
           float hg=smoothstep(1.4,2.8,G)*vh; a+=vec3(.0016,.0018,.0020)*hg; vec3 sd=sqrt(max(a,0.)*.00060*iso+.0000038*iso*iso); a=max(a+sd*((n1.r+n1.g-1.)*(1.25+.35*hg)*(1.-nr*.40)+n3*mix(.73,.46,hg)+(B-by)*vec3(1.,.7,.9)*(.30+.22*nr)+by*(1.08*nr)),0.); }
         ${GRADE}
       }`, { defines: { ...(small ? { TAPS: 6 } : { FRINGE: 1, TAPS: 12 }) } }); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(q); this.c = new THREE.Camera(); this.v = new THREE.Vector2(); this.hx = 0; this.sd = 9; this.sf = 0;
+    this.m.uniforms.economy = V(false);
+    this.m.uniforms.shadowTint = V(new THREE.Vector3());
+    this.m.uniforms.lampTint = V(new THREE.Vector3());
+    this.m.uniforms.printControls = V(new THREE.Vector4(1,0,0,1));
+    this.m.uniforms.density = V(new THREE.Vector3(0,0,1));
     this.m.uniforms.tape = V(new THREE.Vector4());
     this.m.uniforms.swim = V(new THREE.Vector4(0,0,0,0));
     this.m.uniforms.floodLens = V(new THREE.Vector3());
     this.m.uniforms.waterline = V(new THREE.Vector4());
-    // Focus strength, unused, grain frame, office look.
+    // Focus strength, exposure, grain frame, office look.
     this.m.uniforms.lens = V(new THREE.Vector4());
     const ext = R?.extensions;
     this.hdr = !ext?.has || ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
     if (small || !this.hdr) this.setLite();
   }
   // On a desktop night ride swap the sample count on the one scene target.
-  // The exposure meter, presentation program and exposure history stay hot.
+  // Keep the presentation program and lighting unchanged.
   // Devices that started with compact assets keep their smaller pipeline.
   setLite(enabled = true) {
     if (this.clear && !this.compact) {
@@ -381,6 +413,9 @@ export class Film {
       this.lite = enabled;
       this.rt.dispose();
       this.rt.samples = enabled ? 0 : 4;
+      this.rt.texture.generateMipmaps = !enabled;
+      this.rt.texture.minFilter = enabled ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+      this.m.uniforms.economy.value = enabled;
       return;
     }
     if (this.lite || !enabled) return;
@@ -413,16 +448,13 @@ export class Film {
     const { R, v, m } = this, U = m.uniforms, cut = still || !this.met || cc !== this.cc; this.met = 1; this.cc = cc; U.gain.value = gain; U.vh.value = vh; U.cc.value = cc; U.ex.value = R.toneMappingExposure; U.fl.value = still ? 0 : fl; U.tm.value += still ? 0 : dt;
     if(night && !this.clear) {
       this.clear=true
-      // The clear POV does not read focus. Keep depth testing, skip the
+      // The clear POV uses neither the focus nor exposure meter. Keep depth testing, skip the
       // depth copy from the multisampled buffer and its full-size texture.
       if (!this.compact) {
         this.rt.dispose()
         this.rt.resolveDepthBuffer=false
         this.rt.depthTexture=null
         this.mm.uniforms.dz.value=null
-        this.mm.defines.EXPOSURE_ONLY=1
-        this.mm.needsUpdate=true
-        for (const target of this.mt) target.setSize(1,1)
       }
       m.fragmentShader=CLEAR_IMAGE
       m.defines=this.compact?{COMPACT:1}:{}
@@ -431,7 +463,11 @@ export class Film {
     U.tape.value.set(0,0,0,0)
     if(night) {
       const look=night.office?.lens, l=U.lens.value
-      l.set(look&&!still?look:0,0,still||this.calm?0:Math.floor((this.grain=(this.grain||0)+dt)*24)%64,look?1:0)
+      // Meter the supply to the overhead tubes, never the view. A window,
+      // sign or dark seat passing the centre cannot change the exposure.
+      const exposure=look ? 1.25 : 2.06-.91*THREE.MathUtils.smoothstep(night.ctx.dim.value,.31,.87)
+      l.set(look&&!still&&!this.lite?look:0,exposure,still||this.calm?0:Math.floor((this.grain=(this.grain||0)+dt)*24)%64,look?1:0)
+      applyHorrorGrade(U,night)
     }
     wetLens(U,night,cam,dt,still,this.calm)
     if (!night) { const e = E.setFromQuaternion(cam.quaternion, 'YXZ'), f = Math.tan(cam.fov * Math.PI / 360) * 2, l = this.e || (this.e = { x: e.x, y: e.y }), dy = Math.atan2(Math.sin(e.y - l.y), Math.cos(e.y - l.y)), w = cut || this.calm || Math.abs(dy) > .6 ? 0 : 1 / Math.max(dt, .004); U.pan.value.set(dy / f / cam.aspect, (l.x - e.x) / f).multiplyScalar(w); U.rs.value.copy(U.pan.value).multiplyScalar(.005).clampLength(0, .009); U.pan.value.multiplyScalar(.0078).clampLength(0, .024); l.x = e.x; l.y = e.y }
@@ -472,11 +508,13 @@ export class Film {
       const t = this.sf += dt
       U.sw.value.set(Math.sin(3.1*t), Math.cos(3.1*t), .66*Math.sin(4.7*t+.7)).normalize()
     }
-    R.setRenderTarget(this.rt); R.render(scene, cam); Object.assign(this.info ||= {}, R.info.render); const M = this.mm.uniforms; M.dt.value = cut ? 1 : dt; M.near.value = cam.near; const a = this.mt[this.fm], b = this.mt[this.fm ^= 1]; M.p.value = a.texture;
+    R.setRenderTarget(this.rt); R.render(scene, cam); Object.assign(this.info ||= {}, R.info.render);
     if (this.compact) this.pass(this.lm, this.lo);
+    if (night) return this.pass(m, null);
+    const M = this.mm.uniforms; M.dt.value = cut ? 1 : dt; M.near.value = cam.near; const a = this.mt[this.fm], b = this.mt[this.fm ^= 1]; M.p.value = a.texture;
     this.pass(this.mm, b);
     U.ae.value = b.texture;
-    if (this.lite || night) return this.pass(m, null);
+    if (this.lite) return this.pass(m, null);
     this.pass(this.lm, this.lo);
     if (this.wipe) M.dt.value = 1; this.wipe = 0; const p = this.hi[this.hx], n = this.hi[this.hx ^= 1]; this.hm.uniforms.h.value = p.texture; this.pass(this.hm, n); U.h.value = n.texture; this.pass(m, null)
   }

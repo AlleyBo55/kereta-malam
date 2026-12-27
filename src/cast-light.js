@@ -67,14 +67,20 @@ export const BAKE_FRAGMENT=SH_GLSL+`
   vec3 lightAt(vec3 g,vec3 n){return vBake.rgb*clamp(openSky(n)/max(openSky(g),vec3(1e-5)),vec3(.35),vec3(1.9));}
   // Red travels furthest under skin, so shadows there turn warm and soft.
   vec3 lightInSkin(vec3 g,vec3 n){
-    vec3 r=clamp(openSky(n)/max(openSky(g),vec3(1e-5)),vec3(.35),vec3(1.9));
-    vec3 e=vBake.rgb*mix(vec3(1.),r,vec3(.42,.72,.92));
-    float open=clamp(dot(vBake.rgb,vec3(.33))/max(1e-5,dot(openSky(g),vec3(.33))),0.,1.);
-    return e*mix(vec3(1.),vec3(1.42,.94,.80),(1.-open)*smoothstep(.0,.42,open));
+    vec3 sky=max(openSky(g),vec3(1e-5));
+    vec3 r=clamp(openSky(n)/sky,vec3(.35),vec3(1.9));
+    vec3 e=vBake.rgb*mix(vec3(1.),r,vec3(.36,.68,.91));
+    float open=clamp(dot(vBake.rgb,vec3(.33))/dot(sky,vec3(.33)),0.,1.);
+    // Wrap some of the broad ceiling light onto cheeks and fingers. A cap
+    // or lock of hair still occludes the bounce in the baked transfer.
+    float wrap=clamp(1.-abs(dot(g,uKey)),0.,1.)*smoothstep(.015,.5,open);
+    e+=uKeyColor*vec3(.058,.042,.034)*wrap;
+    return e*mix(vec3(1.),vec3(1.28,.97,.84),(1.-open)*smoothstep(.0,.42,open));
   }
   vec3 gloss(vec3 n,vec3 v,float rough,float f0,float key){
     vec3 h=normalize(v+uKey);
-    float nl=max(0.,dot(n,uKey)),nv=max(.16,dot(n,v)),nh=max(0.,dot(n,h)),vh=max(0.,dot(v,h));
+    float nl=max(0.,dot(n,uKey)),nv=clamp(dot(n,v),.16,1.),nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(v,h),0.,1.);
+    rough=max(.12,rough);
     float a=rough*rough,d=nh*nh*(a*a-1.)+1.,D=a*a/(3.14159*d*d),k=a*.5;
     float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.),F=f0+(1.-f0)*pow(1.-vh,5.);
     float open=clamp(dot(vBake.rgb,vec3(.33))/max(1e-5,dot(openSky(n),vec3(.33))),0.,1.);

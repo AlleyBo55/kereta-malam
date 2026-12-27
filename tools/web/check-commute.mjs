@@ -202,12 +202,22 @@ async function create({ preview = '', small = false } = {}) {
   // Cross at the actual car boundary, preserving the tiny overshoot in the
   // next local frame. A step exactly onto the seam must not count twice.
   function cross(direction) {
-    const old = rake.k
+    const old = rake.k, entry = n.entry
+    const nextLight = n.lit[1]
     me.z = direction * PITCH / 2
     assert.equal(rake.cross(me, time), false)
     me.z += direction * .03
+    n.constrainEntrance()
+    if (!n.inspected && direction !== entry && n.kind !== 'rooms') {
+      assert.equal(rake.cross(me,time),false)
+      assert.deepEqual([rake.k,n.entry,me.vz,n.entranceBlocked],[old,entry,0,true])
+      close(me.z,-entry*(PITCH/2-.01))
+      return
+    }
     assert.equal(rake.cross(me, time), true)
     assert.equal(rake.k, old + direction)
+    close(n.lit[0],nextLight)
+    close(n.ctx.dim.value,nextLight)
     close(me.z, -direction * (PITCH / 2 - .03))
     assert.equal(rake.cross(me, time), false)
   }
@@ -221,6 +231,7 @@ async function create({ preview = '', small = false } = {}) {
 // Sudimara. No extra figure may appear, even on reflection-only layers.
 function checkEnvironment({dr, person, ctx, kind}) {
   assert.ok(person == null)
+  assert.equal(ctx.pass.value.y,0,'a travelling light swept the aisle')
   assert.ok(!dr.man.visible && !dr.man.children.length && !dr.eyes?.visible && !dr.giant?.visible)
   assert.equal(dr.palm, 0)
   assert.equal(ctx.fog.value.y, 0)
@@ -228,6 +239,31 @@ function checkEnvironment({dr, person, ctx, kind}) {
   if (kind !== 'shadow') assert.equal(ctx.tunnel.value.x, 0)
   if (kind !== 'blackout') assert.equal(ctx.tunnel.value.z, 0)
   if (kind !== 'blood' && kind !== 'rooms') assert.ok(ctx.ev.value.every(v => !v.lengthSq()))
+}
+
+// Hold the train between stations, where the player can linger indefinitely.
+// A single power dip in car five and the window shadow in car three must
+// settle even if Kai never moves on.
+for (const small of [false,true]) {
+  for (const preview of ['blood','shadow']) {
+    const {n,advance,tick}=await create({preview,small})
+    n.t=gates[RELEASE.findIndex(goal => n.cleared < goal)]
+    n.outageAt=1.75
+    advance(1)
+    const lit=n.lit[0]
+    advance(2)
+    if(preview==='blood') assert.ok(n.lit[0]<lit && n.lit[0]>lit*.45)
+    advance(9)
+    n.ride.x=2900 // span the old exterior texture reset at 3 km
+    const level=n.lit[0], phase=n.ctx.tunnel.value.y, distance=n.ride.x
+    for(let j=0;j<240;j++){
+      tick(.05)
+      close(n.lit[0],level)
+      close(n.ctx.tunnel.value.y,phase)
+      close(n.tm.uniforms.uX.value,n.ride.x)
+    }
+    assert.ok(n.ride.x-distance>290)
+  }
 }
 
 function checkClear(n) {
@@ -362,12 +398,93 @@ for (const [kind,lines] of Object.entries(thoughts)) {
   assert.deepEqual([panel.active,story.locked,n.gift.collected,n.gift.kept,n.gift.given],[false,false,false,false,false])
 }
 
-// Turning around in the gangway before entering car five isn't an exit.
-{
-  const {n,cross}=await create({preview:'blood'})
-  assert.equal(n.inspected,false)
+// Hold backwards while boarding, through the blink, and after waking.
+// A real wrong turn after inspection still gives a playable retry.
+for (const touch of [false,true]) {
+  const {n,cross,story,tick,advance}=await create({small:touch})
+  story.touch=touch
+  for (let i=0;i<170;i++) {
+    n.me.vz=1
+    cross(-n.entry)
+    tick(.05)
+  }
+  assert.ok(n.woke && n.shock && n.rake.empty)
+  assert.deepEqual([n.num,n.cleared,n.mistakes,n.round],[1,0,0,0])
+  story.directions('',1)
+  assert.match(element('rule').textContent,touch?/stick up/:/Hold W/)
+  story.directions('',-1)
+  assert.match(element('rule').textContent,touch?/Tap Turn/:/Space/)
+  n.me.z=4
+  n.constrainEntrance()
+  tick(.05)
+  assert.ok(!n.entranceBlocked && n.inspected)
   cross(-n.entry)
-  assert.deepEqual([n.num,n.cleared,n.mistakes,n.puzzle],[5,4,0,null])
+  assert.ok(n.woke && !n.shock && n.mistakes===1)
+  advance(.85)
+  story.update(.05)
+  assert.equal(story.dialogue.kind,'empty')
+  while (story.dialogue.active) story.dialogue.advance()
+  n.me.z=0
+  tick(.05)
+  story.update(.05)
+  cross(n.entry)
+  assert.equal(n.kind,'flood')
+}
+for (const preview of deck.slice(1,-1)) {
+  const {n,cross}=await create({preview})
+  const age=n.age
+  for(const direction of [-1,1]) {
+    n.entry=direction
+    cross(-direction)
+    assert.deepEqual([n.kind,n.age,n.mistakes,n.puzzle],[preview,age,0,null])
+  }
+}
+{
+  const rig=await create({preview:'shadow'})
+  reveal(rig)
+  rig.n.shock=null
+  assert.ok(rig.story.canOffer)
+  assert.ok(rig.story.react())
+}
+
+// A denied context must leave boarding and another audio attempt available.
+{
+  const prior=globalThis.AudioContext
+  let attempts=0
+  globalThis.AudioContext=class { constructor(){ attempts++; throw Error('device busy') } }
+  try {
+    const sound=new Sound()
+    sound.start()
+    sound.night(true)
+    sound.start()
+    assert.equal(attempts,2)
+    assert.ok(!sound.c && !sound.ok)
+  } finally {
+    if(prior===undefined) delete globalThis.AudioContext
+    else globalThis.AudioContext=prior
+  }
+}
+
+// A frozen Web Audio clock must not keep the JavaScript panel hidden.
+// Also simulate a healthy slow decode that finishes after the subtitle.
+for(const mode of ['pa','suspended','stalled','playing']) {
+  const {n,story}=await create({preview:'javascript'})
+  n.preview=''
+  const s=n.snd
+  s.on=true
+  s.c={currentTime:61,state:mode==='suspended'?'suspended':'running'}
+  story.index=6
+  if(mode==='pa') s.paUntil=62
+  s.sister=()=>{ s.call={}; s.callUntil=s.now(5) }
+  story.panel.tick=()=>{story.panel.p=n.puzzle; return 'active'}
+  for(let i=0;i<150 && !story.panel.p;i++) {
+    if(mode==='playing')s.c.currentTime+=.05
+    story.update(.05)
+  }
+  assert.equal(story.index,7)
+  assert.equal(story.panel.p,n.puzzle,mode)
+  if(mode==='playing') assert.ok(story.time>=5.44 && s.call)
+  else assert.ok(!s.call)
 }
 
 // Let the player see the shoes, both sides of the office and the aisle

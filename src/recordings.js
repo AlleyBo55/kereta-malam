@@ -38,10 +38,25 @@ export async function take(s,key) {
   return sound
 }
 const finale=['lembur','sudimara','kaiHome','kaiCall','sisterHome']
-export function prepare(s) {
-  // Decode only after audio unlock. Longer score cues are loaded on demand.
-  for (const key of Object.keys(globalThis.__krlAudio || {})) {
-    if (!['memory','office','ballast','music','rail','piano','drone'].includes(key) && !finale.includes(key)) take(s,key)
+// Decoding every reel on the title competes with the train and keeps PCM
+// for later cars in memory. Keep the first conversation and platform hot,
+// then start each later batch before its first possible cue. A preview or
+// a late unlock may begin anywhere. Only enter its remaining cue windows.
+const opening=['sister','pa','kaiStart','breathing','door','platform']
+const rideSounds=[
+  [1,7,['step0','step1','step2','step3','step4','step5','kaiBreath','knock0','knock1','knock2','brake','motor','echo']],
+  [1,6,['seats','kaiPanic','laugh','chatter']],
+  [2,3,['ghostCall','ghostAsk','ghostMemory','guideHome','kaiEye','kaiRani']],
+  [2,5,['kaiAisle']],
+  [4,5,['techLead']],
+  [4,7,['kaiLate','chair','alarm','printer']]
+]
+export function prepare(s,car=0) {
+  if(!s.c || !s.samples)return
+  for(const key of opening)if(!s.samples[key])take(s,key)
+  for(const [first,last,keys] of rideSounds){
+    if(car<first||car>last)continue
+    for(const key of keys)if(!s.samples[key])take(s,key)
   }
 }
 // Use the time spent at the clock to decode the two final movements.
