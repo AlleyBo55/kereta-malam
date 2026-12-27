@@ -1,3 +1,4 @@
+import { cocScale, focusDistance } from './pov.js'
 import { applyHorrorGrade } from './horror-grade.js'
 import * as THREE from 'three';
 import { WATER_LENS, wetLens } from './swim.js';
@@ -188,8 +189,8 @@ const LITE_IMAGE = `
 // The night ride resolves at the scene's native resolution. Retain the
 // carriage exposure and water refraction without temporal averaging, focus
 // hunting, channel offsets or barrel distortion. A lens adds halation around
-// lamps and a fine grain. In Kai's office, where every surface writes its
-// distance to alpha, it also focuses on what he is looking at.
+// lamps and a fine grain. Opaque train and office surfaces carry focus
+// information in the existing colour target.
 const CLEAR_IMAGE = `
   varying vec2 u0;
   uniform sampler2D t,nz,lo;
@@ -245,25 +246,25 @@ const CLEAR_IMAGE = `
     #endif
   }
   #ifndef COMPACT
-  // Gather over a disc. Nearer, sharper things keep their edges.
-  vec3 focused(vec2 u,vec3 c,float here){
-    float at=0.,far=log2(1./px.y)-9.4;
-    // Autofocus on the middle of the picture, in dioptres.
-    for(int i=0;i<5;i++) at+=.2/max(.45,textureLod(t,vec2(.5,.46)+vec2(float(i-2)*.05,i%2==0?0.:-.05),5.).a);
-    float mine=clamp(abs(1./max(.3,here)-at)*lens.x,0.,1.);
-    if(mine<.09) return c;
-    float widest=.0035/px.y;
-    vec3 sum=c; float n=1.;
-    for(int i=0;i<12;i++){
-      float f=sqrt((float(i)+.5)/12.),a=float(i)*2.39996;
-      vec2 o=vec2(cos(a),sin(a))*f*widest;
-      vec4 q=textureLod(t,u+o*px,max(0.,far+.35*mine));
-      float blur=clamp(abs(1./max(.3,q.a)-at)*lens.x,0.,1.);
-      if(q.a>here+.15)blur=min(blur,mine);
-      float w=smoothstep(f-.18,f+.06,blur);
-      sum+=min(q.rgb,vec3(5.))*w; n+=w;
-    }
-    return sum/n;
+  // The office stores eye distance, the train stores 1 + reciprocal z.
+  // The actor layer and overlays with no depth stay tack sharp. Use the
+  // existing mip pyramid, never a separate depth copy or blur pass.
+  uniform vec2 opticalFocus;
+  vec3 focused(vec2 u,vec4 raw,vec3 c) {
+    float dioptres=raw.a-1.;
+    if(lens.w>.5) {
+      vec2 ray=(u-.5)*vec2(asp,1.)*lens.x;
+      dioptres=length(vec3(ray,1.))/max(.35,raw.a);
+    } else if(dioptres<.0001) return c;
+    float radius=min(.0031,abs(dioptres-opticalFocus.x)*opticalFocus.y)/px.y;
+    if(radius<.52) return c;
+    float influence=smoothstep(.52,1.36,radius);
+    float mip=clamp(log2(max(1.,radius))+.14,.0,2.1);
+    vec4 soft=textureLod(t,u,mip);
+    // Depth discontinuities reduce the permissible blur. This prevents
+    // a near handle or the silhouette of Kai's friend bleeding into text.
+    float confidence=1.-smoothstep(.06,.37,abs(soft.a-raw.a)/max(.5,raw.a));
+    return mix(c,soft.rgb,confidence*influence*.84);
   }
   #endif
   void main(){
@@ -276,7 +277,7 @@ const CLEAR_IMAGE = `
     float detail=clamp(dot(c-neighbours,Y)/(.047+dot(c,Y)),-.16,.16);
     c*=1.+mix(.27,.22,lens.w)*detail;
     #ifndef COMPACT
-      if(lens.x>0.) c=focused(u,c,raw.a);
+      if(lens.x>0.) c=focused(u,raw,c);
     #endif
     c+=halo(u,log2(1./px.y),neighbours)*mix(.48,.95,lens.w);
     // The colour of each bay already comes from its fixtures. Use one
@@ -398,7 +399,8 @@ export class Film {
     this.m.uniforms.swim = V(new THREE.Vector4(0,0,0,0));
     this.m.uniforms.floodLens = V(new THREE.Vector3());
     this.m.uniforms.waterline = V(new THREE.Vector4());
-    // Focus strength, exposure, grain frame, office look.
+    this.m.uniforms.opticalFocus = V(new THREE.Vector2())
+    // Gate height at 1 m, exposure, grain frame, office look.
     this.m.uniforms.lens = V(new THREE.Vector4());
     const ext = R?.extensions;
     this.hdr = !ext?.has || ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
@@ -466,7 +468,12 @@ export class Film {
       // Meter the supply to the overhead tubes, never the view. A window,
       // sign or dark seat passing the centre cannot change the exposure.
       const exposure=look ? 1.25 : 2.06-.91*THREE.MathUtils.smoothstep(night.ctx.dim.value,.31,.87)
-      l.set(look&&!still&&!this.lite?look:0,exposure,still||this.calm?0:Math.floor((this.grain=(this.grain||0)+dt)*24)%64,look?1:0)
+      if(!this.lite) {
+        const f=U.opticalFocus.value, target=1/focusDistance(cam,night)
+        f.x+= (target-f.x)*(cut||!f.x||still||this.calm?1:1-Math.exp(-dt*6.3))
+        f.y=cocScale(cam.getFocalLength(),cam.getFilmHeight(),f.x)
+      }
+      l.set(this.lite?0:2*Math.tan(cam.fov*Math.PI/360),exposure,still||this.calm?0:Math.floor((this.grain=(this.grain||0)+dt)*24)%64,look?1:0)
       applyHorrorGrade(U,night)
     }
     wetLens(U,night,cam,dt,still,this.calm)

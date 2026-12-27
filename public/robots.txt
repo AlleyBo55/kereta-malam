@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kereta-malam-2336.airyoasis16384.chatgpt.site/sitemap.xml

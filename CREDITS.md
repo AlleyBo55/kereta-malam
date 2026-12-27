@@ -10,6 +10,8 @@ The repository’s [MIT license](LICENSE) applies to the original software. The 
 
 | Source | Adaptation | Terms |
 | --- | --- | --- |
+| [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) by Rob Tuytel | Packed metal wear, relief and surface normals for the train | [CC0](https://polyhaven.com/license) |
+| [Old Linoleum Flooring 01](https://polyhaven.com/a/old_linoleum_flooring_01) by Charlotte Baglioni | Packed roughness, relief and surface normals for the carriage floor | [CC0](https://polyhaven.com/license) |
 | [Beautiful Young Woman Wearing a Floral Dress](https://sketchfab.com/3d-models/beautiful-young-woman-wearing-a-floral-dress-63a4f41ef8b4493aa1296bd1adbc03ee) by florah | Face and body adapted, dressed, rigged and animated for two character appearances | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | [Woman Mini Skirt](https://sketchfab.com/3d-models/woman-mini-skirt-5498fc39dd594a8fbf365b8eb6f146e5) by lizhiqiang | Denim skirt fitted to the guide | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Pocong (Scary)](https://sketchfab.com/3d-models/pocong-scary-d67d45b786cb4b69b345aef43ea4f59b) by fdhlan21 | Shroud adapted for the train, jaw animated | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

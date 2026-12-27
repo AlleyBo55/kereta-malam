@@ -24,7 +24,8 @@ const explicit = new Set([
   'office.json','office.bin','hoodie.bin',
   ...['floor-a','floor-b','desk-a','desk-b','colour','colour_s','relief','relief_s'].map(k=>'office-'+k+'.webp'),
   'scbd-night.webp','scbd-night_s.webp',
-  ...['ceil','floor','floor_r','grey','moquette','prints','steel','steel_r','tan','wall',
+  ...['saloon-metal','saloon-metal_s','saloon-vinyl','saloon-vinyl_s',
+    'ceil','floor','floor_r','grey','moquette','prints','steel','steel_r','tan','wall',
     'sil','blood','rooms','lm_big_p','lm_rest_p','lm_big_n','lm_rest_n','Hair_S_Messy_CardsAtlas_Attribute'
   ].map(k=>k+'.webp')
 ])

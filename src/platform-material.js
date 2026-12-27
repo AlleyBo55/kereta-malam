@@ -185,18 +185,30 @@ const fragmentShader=`
       float low=abs(p.x+2.)-3.62;
       float channel=(low-2.95)/.95;
       float bias=.17*exp(-channel*channel)-.08*(1.-smoothstep(.2,1.1,low));
-      float m=past.b*.55+broad.b*.55+bias;
+      // The old concrete was poured in short bays. Keep the joints, stains
+      // and water table in platform coordinates through the whole arrival.
+      float seam=line(mod(p.z+1.25,2.5)-1.25,.003,w)*(1.-smoothstep(.01,.06,w));
+      float curb=1.-smoothstep(.15,.22,low);
+      float dirt=.25*curb+.32*seam;
+      float m=past.b*.55+broad.b*.55+bias+.068*(q.b-.5)+.09*seam;
+      if(station>3.5 && p.x>1.62 && p.z<0. && p.z>-20. && D<12.){
+        vec2 g=abs(vec2(p.x-2.91,mod(p.z+2.,5.)-2.5))-vec2(.097,.261);
+        float drain=length(max(g,0.));
+        float near=1.-smoothstep(9.,12.,D);
+        dirt+=near*(.5*(1.-smoothstep(.0,.019,drain))+.2*(1.-smoothstep(.0,.11,drain)));
+        m-=near*.16*(1.-smoothstep(.0,.24,drain));
+      }
       float damp=smoothstep(.42,.60,m);
-      puddle=smoothstep(.585,.635,m+.05*(q.b-.5));
-      base*=1.-.52*damp;
-      rough=mix(clamp(rough+.6*(q.b-.5),.2,1.),.34,damp);
+      puddle=smoothstep(.56,.67,m);
+      base*=(1.-.52*damp)*(1.-dirt);
+      rough=mix(clamp(rough+.6*(q.b-.5),.2,1.),.44+.09*(q.b-.5),damp);
       // Damp concrete darkens at the wet perimeter. Smooth pools
       // preserve the spectral colour of each lamp above the platform.
       float rim=4.*puddle*(1.-puddle);
       base*=1.-.22*rim;
-      rough=mix(rough,.042+.022*past.g,puddle);
-      vec2 rip=tile(17.,u+uTime*.006,a,b,.7).rg-.5;
-      slope=mix(slope,rip*.035,puddle);
+      rough=mix(rough,.062+.026*past.g,puddle);
+      vec2 rip=tile(17.,u,a,b,.7).rg-.5;
+      slope=mix(slope,rip*.043,puddle);
     } else if(pat==2){               // asphalt
       vec3 q=tile(3.,u,a,b,1.);
       base*=ratio(2.,u,a,b,1.);
@@ -209,11 +221,16 @@ const fragmentShader=`
       vec3 q=tile(1.,u,a,b,.5);
       base*=mix(vec3(1.),ratio(0.,u,a,b,.5),.8);
       vec2 f=(fract(u/.05)-.5)*.05;
+      // The last stop has 380 mm tactile panels. Align the stud grid to
+      // their actual edges instead of cutting studs at the slab boundaries.
+      bool last=station>3.5 && p.x>1.62;
+      vec2 local=vec2(u.x-2.28,u.y);
+      if(last)f=(fract(local/(.38/6.))-.5)*(.38/6.);
       float r=length(f),fine=1.-smoothstep(.006,.022,w),ring=smoothstep(.0085,.011,r)*(1.-smoothstep(.0135,.016,r));
       slope=(q.rg-.5)*.5-f/max(r,1e-4)*ring*1.1*fine;
       float top=1.-smoothstep(.010,.0135,r);
       base*=mix(1.,.80+.36*top,fine);
-      vec2 g=fract(u/.3)-.5;
+      vec2 g=fract(last?local/.38:u/.3)-.5;
       base*=1.-.62*max(line(abs(g.x)-.5,.006,w/.3),line(abs(g.y)-.5,.006,w/.3))*(1.-smoothstep(.01,.08,w));
       float worn=smoothstep(.40,.95,past.r+.45*broad.r-.25*top*fine);
       base=mix(base,vec3(.155,.145,.12)*(1.+.3*top),worn*.72);

@@ -5,6 +5,7 @@ import { Mesh, Raycaster, Vector2, Vector3 } from 'three'
 import { platformSide } from '../../src/car-exterior.js'
 import { DOORS } from '../../src/carriage.js'
 import { END, PITCH } from '../../src/train.js'
+import { EYE_HEIGHT, PLATFORM_MARK } from '../../src/pov.js'
 
 const doors = new Vector2(1,0)
 const train = { add: (_,g,m)=>new Mesh(g,m) }
@@ -14,7 +15,7 @@ assert.equal(shell.material.depthWrite,true)
 assert.equal(shell.material.uniforms.uDoor.value,doors)
 const ray = new Raycaster(new Vector3(),new Vector3(-1,0,0))
 function solid(z,y) {
-  ray.ray.origin.set(3.21,y,z)
+  ray.ray.origin.set(PLATFORM_MARK,y,z)
   return ray.intersectObject(shell,false).length>0
 }
 const {position,aLeaf} = shell.geometry.attributes
@@ -51,12 +52,12 @@ const adjacent=shell.clone()
 for(const sign of [-1,1]) {
   adjacent.position.z=sign*PITCH
   adjacent.updateMatrixWorld()
-  for(const y of [.05,.35,1.1,1.52,1.90,2.01]) {
+  for(const y of [.05,.35,1.1,1.52,EYE_HEIGHT,1.90,2.01]) {
     for(let i=0;i<=30;i++) {
       const z=sign*(END+(PITCH-2*END)*i/30)
-      for(const from of [z,sign*7.23]) {
-        ray.ray.origin.set(3.21,y,from)
-        ray.ray.direction.set(1.49-3.21,0,z-from).normalize()
+      for(const from of [z,sign*7.23]) for(const x of [3.21, PLATFORM_MARK]) {
+        ray.ray.origin.set(x,y,from)
+        ray.ray.direction.set(1.49-x,0,z-from).normalize()
         const [hit]=ray.intersectObjects([shell,adjacent],false)
         assert.ok(hit && hit.point.x>.45,'Open carriage end at '+[y,z,from])
       }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#081211">
-  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#080e0e">
+  <meta name="robots" content="noindex,follow">
   <title>Player activity · Kereta Malam</title>
   <link rel="icon" href="data:,">
   <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/activity?group=stage&amp;status=all&amp;scope=all&amp;page=1">
@@ -13,7 +13,16 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="/" aria-label="Back to Kereta Malam"><svg width="37" height="27" viewBox="0 0 38 28" fill="none" aria-hidden="true"><path d="M1 4h36M5 12h28M10 20h18" stroke="currentColor" stroke-width="4"/><path d="M12 1 4 27M26 1l8 26" stroke="currentColor" stroke-width="2.3"/></svg>Kereta Malam</a>
+  <a class="brand" href="/" aria-label="Back to Kereta Malam">
+      <svg width="31" height="31" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path fill="currentColor" d="M16 1C8.5 1 5 2.5 5 7v13c0 2 1.2 3.5 3.4 4.2L3 31h4l1.6-2h14.8l1.6 2h4l-5.4-6.8C25.8 23.5 27 22 27 20V7c0-4.5-3.5-6-11-6ZM11 26.2l1.4-1.7h7.2l1.4 1.7Z" fill-rule="evenodd"/>
+        <path d="M12 4.6h8" stroke="#0a0e0e" stroke-width="1.7" stroke-linecap="round"/>
+        <rect x="8" y="7.6" width="16" height="7.7" rx="1.7" fill="#0a0e0e"/>
+        <path d="M16 7v9" stroke="currentColor" stroke-width="1.4"/>
+        <g fill="#0a0e0e"><circle cx="10" cy="19.8" r="1.7"/><circle cx="22" cy="19.8" r="1.7"/></g>
+      </svg>
+      Kereta Malam
+  </a>
   <span class="service">KA 1804 &nbsp; / &nbsp; Rangkasbitung Line</span>
   <a class="back" href="/">← Back to game</a>
 </header>
@@ -24,7 +33,7 @@
   </div>
   <p id="error" role="alert" hidden></p>
   <dl>
-    <div><dt><i class="live"></i>Playing now</dt><dd id="online">—</dd><small>Active in the last 90s</small></div>
+    <div><dt><i class="live"></i>Playing now</dt><dd id="online">—</dd><small>Last 90 seconds</small></div>
     <div><dt>Recent players</dt><dd id="recent">—</dd><small>Last 24 hours</small></div>
     <div><dt>Total journeys</dt><dd id="journeys">—</dd><small id="anonymous">All ranked starts</small></div>
     <div><dt>Finished</dt><dd id="finished">—</dd><small id="rate">Reached Sudimara</small></div>
@@ -67,7 +76,7 @@
     </div>
   </section>
   <footer>
-    <p>Player counts use distinct browsers. Each ranked journey counts once at its last verified stage. Paused or hidden games stop reporting activity. Anonymous journeys appear only in groups.</p>
+    <p>Each browser counts as one player. Ranked journeys count once at their last verified stage. Paused and hidden games stop reporting. Anonymous journeys appear only in groups.</p>
     <p>Location is approximate. Local connections and older journeys may show “Unknown”. <a href="https://db-ip.com/" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a> · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a></p>
   </footer>
 </main>

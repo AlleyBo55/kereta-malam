@@ -11,7 +11,7 @@
     "preview": "npm run build && node tools/web/serve.mjs",
     "offline": "node tools/web/offline.mjs",
     "voice": "node tools/web/voice.mjs",
-    "test": "node tools/web/check-commute.mjs && node tools/web/check-quality.mjs && node tools/web/check-crowd-visibility.mjs && node tools/web/check-dust.mjs && node tools/web/check-audio-stages.mjs && node tools/web/check-stream.mjs && node tools/web/check-stations.mjs && node tools/web/check-portraits.mjs && node tools/web/check-footprints.mjs && node tools/web/check-seating.mjs && node tools/web/check-grip.mjs && node tools/web/check-exterior.mjs && node tools/web/check-visitor.mjs && node tools/web/check-leaderboard.mjs && node tools/web/check-activity.mjs"
+    "test": "node tools/web/check-commute.mjs && node tools/web/check-quality.mjs && node tools/web/check-crowd-visibility.mjs && node tools/web/check-dust.mjs && node tools/web/check-audio-stages.mjs && node tools/web/check-stream.mjs && node tools/web/check-stations.mjs && node tools/web/check-pov.mjs && node tools/web/check-saloon-hardware.mjs && node tools/web/check-portraits.mjs && node tools/web/check-footprints.mjs && node tools/web/check-seating.mjs && node tools/web/check-grip.mjs && node tools/web/check-exterior.mjs && node tools/web/check-visitor.mjs && node tools/web/check-leaderboard.mjs && node tools/web/check-activity.mjs"
   },
   "dependencies": {
     "3d-tiles-renderer": "^0.5.5",

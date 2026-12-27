@@ -1,3 +1,4 @@
+import { applySaloonSurface } from './saloon-surface.js'
 import * as THREE from 'three';
 
 export const DOORS = [-7.23, -2.41, 2.41, 7.23];
@@ -32,7 +33,7 @@ export function tagDoors(g, key) {
 // reflected people, wet floors and the director's material transformations.
 const finish = {
   steel: `
-    vec2 q = vKrlW.zy;
+    vec2 q = vec2(pressZ,vKrlW.y);
     float edge = abs(mod(q.x,4.82)-2.41);
     float finger = texture2D(uNk,q*vec2(.043,.08)).g;
     float grain = texture2D(uNk,q*vec2(.10,2.1)).r;
@@ -114,7 +115,7 @@ const finish = {
 // No new samplers. The noise is shared with the film effects, but the marks are
 // attached to the physical glass, never to the camera or reflected image.
 const glassPatina = `{
-  vec2 filmUV=vKrlW.zy+vec2(vKrlW.x*.31,0.);
+  vec2 filmUV=vec2(pressZ+vKrlW.x*.31,vKrlW.y);
   float wipe=texture2D(uNk,filmUV*vec2(.045,.087)).r;
   float streak=texture2D(uNk,filmUV*vec2(.86,.016)).b;
   float edge=1.-smoothstep(.012,.161,min(abs(vKrlW.y-.943),abs(vKrlW.y-1.761)));
@@ -178,7 +179,7 @@ const tube = `{
 // The baked environment already contains the fixtures. Only add the narrow
 // part of the tube reflection that the filtered panorama loses on metal.
 const lampFinish = {
-  steel:[.095,.25], chrome:[.048,1.24], alu:[.075,.52]
+  floor:[.142,.29], steel:[.095,.25], chrome:[.048,1.24], alu:[.075,.52]
 }
 
 // Fine surface slopes break up the baked reflection without moving the
@@ -194,11 +195,12 @@ const relief = {
     vec2 slope=(.012*ripple+.024*grain)*smoothstep(.08,.29,roughnessFactor);
     normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));`,
   steel: `
-    vec2 brush=texture2D(uNk,vKrlW.zy*vec2(.059,1.39)).gb-.5;
+    vec2 panel=vec2(pressZ,vKrlW.y);
+    vec2 brush=texture2D(uNk,panel*vec2(.059,1.39)).gb-.5;
     #ifdef KRL_COMPACT
       float rolled=brush.y;
     #else
-      float rolled=texture2D(uNk,vKrlW.zy*.014).r-.5;
+      float rolled=texture2D(uNk,panel*.014).r-.5;
     #endif
     normal=normalize(normal+mat3(viewMatrix)*vec3(0.,.039*brush.x+.015*rolled,.009*brush.y));`
 }
@@ -220,14 +222,19 @@ function lampReflection(key) {
     float sheen=1.-clamp(dot(eye,normal),0.,1.);
     float lobe=peak*peak*bank*smoothstep(.01,.23,ray.y)/(1.+hit*.34);
     float occlusion=smoothstep(.014,.14,dot(outgoingLight,vec3(.27,.59,.14)));
+    ${key==='floor'?`
+      float polished=1.-smoothstep(.23,.45,roughnessFactor);
+      float clear=1.-smoothstep(.59,.86,abs(vKrlW.x));
+      lobe*=clear*(.13+polished*.9)*(.69+.73*zone);
+    `:''}
     outgoingLight+=vec3(.93,.99,1.)*lobe*${energy}*(.27+.73*sheen*sheen)*occlusion;
   }`
 }
 
 // Keep the same shader variant for all materials that need no extra finish.
-export function finishCarriage(mat, key, doors, compact=false) {
+export function finishCarriage(mat, key, doors, compact=false, map=null) {
   const moves = sliding.has(key), surface = finish[key];
-  if (!moves && !surface && !lampFinish[key] && key !== 'tube') return;
+  if (!moves && !surface && !lampFinish[key] && key !== 'board' && key !== 'tube') return;
   const base = mat.onBeforeCompile, cache = mat.customProgramCacheKey();
   mat.onBeforeCompile = (s, r) => {
     base(s, r);
@@ -235,6 +242,13 @@ export function finishCarriage(mat, key, doors, compact=false) {
     if (moves || key === 'floor') s.uniforms.uDoor = { value: doors };
     if (key === 'floor') s.fragmentShader = 'uniform vec2 uDoor;\n' + s.fragmentShader;
     if (moves) {
+      // Move the brushed grain, grime and window condensation with the
+      // sliding leaf. Light and reflections still sample its new position.
+      if(key==='steel' || key==='glass') {
+        s.vertexShader='varying float pressZ;\n'+s.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\npressZ=position.z;')
+        s.fragmentShader='varying float pressZ;\n'+s.fragmentShader
+      }
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         uniform vec2 uDoor; attribute float aLeaf;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -244,11 +258,12 @@ export function finishCarriage(mat, key, doors, compact=false) {
       { ${surface} }`);
     if (relief[key]) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { ${relief[key]} }`);
-    if(lampFinish[key]) s.fragmentShader=s.fragmentShader.replace(saloonSpill,lampReflection(key)+saloonSpill)
+    applySaloonSurface(s,key,map)
+    if(lampFinish[key] && (key!=='floor'||map)) s.fragmentShader=s.fragmentShader.replace(saloonSpill,lampReflection(key)+saloonSpill)
     if (key === 'tube') s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${tube}`);
     if (key === 'glass') s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', `${glassPatina}
       #include <tonemapping_fragment>`);
   };
-  mat.customProgramCacheKey = () => cache + '|car-' + key + (compact?'|compact':'');
+  mat.customProgramCacheKey = () => cache + '|car-' + key + (compact?'|compact':'') + (map?'|finish':'');
 }

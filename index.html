@@ -1,12 +1,54 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#17120f"><title>Kereta Malam</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#070d0e">
+<title>Kereta Malam – Jakarta KRL Horror Game</title>
+<meta name="description" content="Play Kereta Malam, a free Indonesian psychological horror game on Jakarta’s last KRL train. Get through seven cars and get off at Sudimara. No download needed.">
+<link rel="canonical" href="https://kereta-malam-2336.airyoasis16384.chatgpt.site/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kereta Malam">
+<meta property="og:title" content="Kereta Malam – Jakarta KRL Horror Game">
+<meta property="og:description" content="The last train leaves Palmerah at 23:36. Can you make it through seven cars to Sudimara? Play this Indonesian horror game in your browser.">
+<meta property="og:url" content="https://kereta-malam-2336.airyoasis16384.chatgpt.site/">
+<meta property="og:image" content="https://kereta-malam-2336.airyoasis16384.chatgpt.site/social/kereta-malam.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Kereta Malam title beside a dimly lit KRL carriage at Palmerah in Jakarta.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kereta Malam – Jakarta KRL Horror Game">
+<meta name="twitter:description" content="Seven cars to Sudimara on Jakarta’s last KRL train. Play the Indonesian horror game in your browser.">
+<meta name="twitter:image" content="https://kereta-malam-2336.airyoasis16384.chatgpt.site/social/kereta-malam.jpg">
+<meta name="twitter:image:alt" content="Kereta Malam title beside a dimly lit KRL carriage at Palmerah in Jakarta.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Kereta Malam",
+  "url": "https://kereta-malam-2336.airyoasis16384.chatgpt.site/",
+  "image": "https://kereta-malam-2336.airyoasis16384.chatgpt.site/social/kereta-malam.jpg",
+  "description": "A first-person Indonesian psychological horror game on Jakarta’s Rangkasbitung Line. Help Kai reach Sudimara on the last KRL train.",
+  "genre": ["Psychological horror", "Puzzle", "Adventure"],
+  "keywords": ["KRL horror", "game horor KRL", "Jakarta games", "GPT Astra games", "Three.js"],
+  "gamePlatform": "Web browser",
+  "applicationCategory": "GameApplication",
+  "playMode": "https://schema.org/SinglePlayer",
+  "inLanguage": ["id", "en"],
+  "isAccessibleForFree": true,
+  "contentLocation": { "@type": "City", "name": "Jakarta" },
+  "creditText": "Gameplay developed with GPT-6.3 Astra in Codex. Some visual assets created with Claude Opus 5.6."
+}
+</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23070f0c'/%3E%3Cpath d='M5 11V6h6m10 0h6v5m0 10v5h-6M11 26H5v-5' stroke='%23f3eee1' fill='none' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ff5333'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#17120f;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas#c:active{cursor:grabbing}
 #lens{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(12,8,6,.36) 100%)}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(28px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(36px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:linear-gradient(to top,rgba(14,10,8,.88),rgba(14,10,8,.25) 60%,rgba(14,10,8,.1));transition:opacity .7s}
-#start.off{opacity:0;pointer-events:none}h1{font-size:clamp(30px,6vw,58px);line-height:1.04;margin:0;font-weight:750;letter-spacing:-.02em;text-wrap:balance}#start #ka{font-weight:600}#rute{list-style:none;margin:0 0 14px;padding:0;display:flex;max-width:520px;font-size:12px}#rute li{flex:1;position:relative;padding-top:15px;line-height:1.35}#rute li:before{content:'';position:absolute;top:3px;left:0;width:8px;height:8px;border-radius:50%;background:#5fca86;z-index:1}#rute li:not(:last-child):after{content:'';position:absolute;top:6px;left:4px;right:-4px;height:2px;background:#2fa558}#rute b{display:block;font-variant-numeric:tabular-nums}#start #warn{font-size:14px;color:#c9beb4}#start p{margin:0;max-width:44ch;font-size:16px;line-height:1.5;color:#eadfd6}
-button{font:inherit;color:inherit;cursor:pointer}#go{align-self:flex-start;border:0;border-radius:8px;background:#d3171e;padding:15px 26px;font-size:17px;font-weight:650;min-width:190px;min-height:50px}#go:disabled{background:#5b4a43;cursor:progress}#go:focus-visible,#snd:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+#start{visibility:hidden}
+button{font:inherit;color:inherit;cursor:pointer}#snd:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
 #hud{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));font-size:14px;line-height:1.4;text-shadow:0 1px 3px #000c;pointer-events:none;opacity:0;transition:opacity .6s}#hud b{display:block;font-size:17px;font-weight:650}
 #snd{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));height:44px;padding:0 14px;border-radius:8px;border:0;background:#17120fb0;font-size:14px;opacity:0;pointer-events:none;transition:opacity .6s}#jump{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));font-size:14px;background:#17120fb0;border-radius:8px;padding:0 4px 0 14px;height:44px;display:flex;align-items:center;gap:6px;opacity:0;pointer-events:none;transition:opacity .6s}#pick{font:inherit;font-weight:650;color:#fff;background:transparent;border:0;height:44px;max-width:46vw}@media(max-width:520px){#jump{font-size:0;padding:0 4px 0 10px}#pick{font-size:14px;max-width:52vw}}#pick option{color:#17120f}#pick:focus-visible{outline:3px solid #ffd23f}#osm{max-width:44vw;text-align:right;position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));font-size:11px;color:#fffc;text-shadow:0 1px 2px #000;pointer-events:none}.in #hud,.in #snd,.in #jump{opacity:1}.in #snd,.in #jump{pointer-events:auto}
 #eye,#nxt{position:fixed;top:calc(max(14px,env(safe-area-inset-top)) + 52px);right:max(14px,env(safe-area-inset-right));height:44px;padding:0 14px;border-radius:8px;border:0;background:#17120fb0;font-size:14px;opacity:0;pointer-events:none;transition:opacity .6s}#nxt{top:calc(max(14px,env(safe-area-inset-top)) + 104px)}.in #eye,.cc #nxt{opacity:1;pointer-events:auto}#eye:focus-visible,#nxt:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
@@ -92,43 +134,112 @@ button{font:inherit;color:inherit;cursor:pointer}#go{align-self:flex-start;borde
     <button id="again" type="button">Play again</button>
   </div>
 </section>
-<main id="start">
+<main id="start" aria-labelledby="title">
   <header id="service">
-    <svg width="38" height="28" viewBox="0 0 38 28" fill="none" aria-hidden="true"><path d="M1 4h36M5 12h28M10 20h18" stroke="currentColor" stroke-width="4"/><path d="M12 1 4 27M26 1l8 26" stroke="currentColor" stroke-width="2.3"/></svg>
-    <span id="ka"><span>KA 1804 &nbsp; / &nbsp; </span>Rangkasbitung Line</span>
-    <button id="showScores" type="button">Leaderboard</button>
-    <button id="aboutButton" type="button" aria-haspopup="dialog" aria-controls="artCredits">About</button>
+    <div class="lineName">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path fill="currentColor" d="M16 1C8.5 1 5 2.5 5 7v13c0 2 1.2 3.5 3.4 4.2L3 31h4l1.6-2h14.8l1.6 2h4l-5.4-6.8C25.8 23.5 27 22 27 20V7c0-4.5-3.5-6-11-6ZM11 26.2l1.4-1.7h7.2l1.4 1.7Z" fill-rule="evenodd"/>
+        <path d="M12 4.6h8" stroke="#0a0e0e" stroke-width="1.7" stroke-linecap="round"/>
+        <rect x="8" y="7.6" width="16" height="7.7" rx="1.7" fill="#0a0e0e"/>
+        <path d="M16 7v9" stroke="currentColor" stroke-width="1.4"/>
+        <g fill="#0a0e0e"><circle cx="10" cy="19.8" r="1.7"/><circle cx="22" cy="19.8" r="1.7"/></g>
+      </svg>
+      <span id="ka">Rangkasbitung Line</span>
+    </div>
+    <nav aria-label="Game menu">
+      <button id="showScores" type="button" aria-label="Leaderboard" aria-haspopup="dialog" aria-controls="scoreDialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 4.2-2.2 7-5 7s-5-2.8-5-7zM7 5H2.5V7c0 3 2 5 5.5 5M17 5h4.5V7c0 3-2 5-5.5 5M12 15v4m-5 2h10m-7-2h4"/></svg>
+        <span>Leaderboard</span>
+      </button>
+      <button id="aboutButton" type="button" aria-label="About" aria-haspopup="dialog" aria-controls="artCredits">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="M12 11v5.4M12 7.6v.1" stroke-width="2.2"/></svg>
+        <span>About</span>
+      </button>
+      <button type="button" id="testAudio" aria-label="Music" aria-pressed="false" title="Play music">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4.5v15L7 15H3z"/><path class="playing" d="M15.7 8.5a5.4 5.4 0 0 1 0 7M18.6 5.5a9.6 9.6 0 0 1 0 13"/><path class="muted" d="m16.5 9.5 5 5m-5 0 5-5"/></svg>
+      </button>
+    </nav>
   </header>
   <div id="poster">
-    <div id="departure"><span class="station">R</span>Palmerah <span class="serviceDash"></span> 23:36 WIB</div>
-    <h1 id="title">Kereta <span>Malam</span></h1>
-    <p id="premise">Kai, 26, catches the last train to Rangkasbitung. His stop, Sudimara, is four stops away. His sister calls. Why is his bedroom light on?</p>
-    <div id="mission"><strong>Make it through all seven cars and get off at Sudimara.</strong><br>Walk to the end of car one. Swim through car two.<br><span id="walkHint"></span></div>
+    <div id="departure"><time>23:36 WIB</time><span>KA 1804</span></div>
+    <h1 id="title" aria-label="Kereta Malam">
+      <span class="menuText">Kereta Malam</span>
+      <!-- The title is outlined so the same ink and spacing survive the offline and mobile builds. -->
+      <svg viewBox="0 0 356 194" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+        <g>
+          <path d="M0 0h21v37L37 0h22L40 42l19 48H36L24 57l-3 6v27H0Z"/>
+          <path id="letterE" d="M63 0h48v17H84v19h23v17H84v20h27v17H63Z"/>
+          <path d="M117 0h34q22 0 22 20v12q0 12-11 15 11 2 11 15v20l1 8h-22l-1-9V61q0-7-8-7h-5v36h-21Zm21 17v21h7q6 0 6-6V23q0-6-6-6Z"/>
+          <use href="#letterE" x="117"/>
+          <path d="M233 0h57v18h-18v72h-21V18h-18Z"/>
+          <path d="M304 0h36l16 90h-23l-2-16h-19l-2 16h-22Zm17 15-6 43h13Z"/>
+        </g>
+        <g class="nightInk" transform="translate(0 97)">
+          <path id="letterM" d="M0 0h30l9 54 9-54h30v97H58V37L48 97H30L20 37v60H0Z"/>
+          <path id="letterA" d="M99 0h35l17 97h-23l-2-17h-19l-2 17H82Zm17 16-7 47h14Z"/>
+          <path d="M155 0h23v78h23v19h-46Z"/>
+          <use href="#letterA" x="123"/>
+          <use href="#letterM" x="278"/>
+        </g>
+      </svg>
+    </h1>
     <div id="boarding">
       <button id="go" type="button" disabled>Loading</button>
-      <button id="helpButton" aria-expanded="false" aria-controls="help" type="button">How to play</button>
+      <button id="helpButton" type="button" aria-haspopup="dialog" aria-controls="help" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.6C4 4.7 3 8.2 2 13.5c-1.4 7.6 2.8 6.7 5.6 2.6h8.8c2.8 4.1 7 5 5.6-2.6-1-5.3-2-8.8-6.4-7.9a17 17 0 0 1-7.2 0Z"/><path d="M6 11h4M8 9v4m7.1-1.3v.1m2.6-2v.1"/></svg>
+        How to play
+      </button>
     </div>
-    <aside id="help" hidden>
-      <p id="rules"><strong>Get off at Sudimara.</strong> Walk through the first car. Look down to see Kai’s shoes. In car two, pick up the floating packet and swim to the far door. In car three, give it to the woman or walk past her. Check the route map in car four. In car five, walk past the first set of side doors. Keep going or turn around to meet the pocong. Either end of the car leads to car six. From there, follow the signs to the exit.</p>
-      <p id="how"></p>
-      <p id="cost">Earn 1,000 points per car. In cars three and five, you only earn those points if you share. Each puzzle is worth 1,250 points. Each mistake costs 250. The time bonus starts at 250 and drops by one point every two seconds for five minutes, then every 15 seconds until it runs out. Ranked time includes pauses and puzzles. It starts when you board and stops when you leave car seven.</p>
-    </aside>
-    <button type="button" id="testAudio" aria-pressed="false">Play music</button>
   </div>
   <footer id="timetable">
-    <ol id="rute" aria-label="Timetable in Western Indonesian Time">
-      <li>Palmerah<b>23:36</b></li><li>Kebayoran<b>23:42</b></li><li>Pondok Ranji<b>23:50</b></li><li>Jurangmangu<b>23:53</b></li><li>Sudimara<b>23:57</b></li>
+    <ol id="rute" aria-label="Journey to Sudimara">
+      <li><span>Palmerah</span></li><li><span>Kebayoran</span></li><li><span>Pondok Ranji</span></li><li><span>Jurangmangu</span></li><li><span>Sudimara</span></li>
     </ol>
-    <p id="warn">Headphones recommended</p>
+    <div class="advisory">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.6 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0ZM12 10v4m0 3v.15"/></svg>
+      <span id="warn">Blood, flooding, flashing lights &amp; jump scares</span>
+    </div>
   </footer>
 </main>
+<dialog id="help" aria-labelledby="helpTitle">
+  <header>
+    <h2 id="helpTitle">How to play</h2>
+    <form method="dialog"><button autofocus type="submit" aria-label="Close instructions">Close</button></form>
+  </header>
+  <div class="helpBody" tabindex="0">
+    <p id="rules">Get through seven cars and get off at <strong>Sudimara</strong>. Start by walking to the far door.</p>
+    <p id="how"></p>
+    <div class="journeyNotes">
+      <details>
+        <summary>Route &amp; times</summary>
+        <ol>
+          <li>Palmerah <time>23:36</time></li><li>Kebayoran <time>23:42</time></li><li>Pondok Ranji <time>23:50</time></li><li>Jurangmangu <time>23:53</time></li><li>Sudimara <time>23:57</time></li>
+        </ol>
+      </details>
+      <details>
+        <summary>Hints for the journey</summary>
+        <p>Look down to see Kai’s shoes. In car two, pick up the floating packet and swim to the far door. In car three, offer it to the woman or walk past her.</p>
+        <p>Check the route map in car four. In car five, walk past the first set of side doors. Turn around to meet the pocong or keep walking. Both ends lead to car six. From there, follow the exit signs.</p>
+      </details>
+      <details>
+        <summary>Scoring</summary>
+        <p>Earn 1,000 points per car. In cars three and five, you only earn those points if you share. Each puzzle is worth 1,250 points. Each mistake costs 250.</p>
+        <p>The time bonus starts at 250 and drops by one point every two seconds for five minutes, then every 15 seconds. The clock runs from boarding until you leave car seven, including puzzles and pauses.</p>
+      </details>
+      <small>Headphones recommended · AI voices</small>
+    </div>
+  </div>
+</dialog>
 <dialog id="artCredits" aria-labelledby="aboutTitle">
   <header>
     <div><small>Kereta Malam &nbsp; / &nbsp; 23:36 WIB</small><h2 id="aboutTitle">About the game</h2></div>
     <form method="dialog"><button autofocus type="submit" aria-label="Close About">Close</button></form>
   </header>
   <div class="creditsBody" tabindex="0">
-    <p>Kai has seven cars to get through before the last train to Rangkasbitung reaches his stop, Sudimara.</p>
+    <p><strong>Kereta Malam</strong> is a first-person Indonesian horror game set on Jakarta’s KRL Rangkasbitung Line. Kai catches the last train at Palmerah. His sister calls to ask why his bedroom light is on. He’s still four stops from home.</p>
+    <p class="creditNote" lang="id">Kereta Malam adalah game horor KRL Jakarta. Lewati tujuh gerbong dan bantu Kai turun di Stasiun Sudimara.</p>
+    <h3>Development</h3>
+    <p>Built with Three.js and WebGL 2 for desktop, phone and tablet browsers. The gameplay was developed with GPT-6.3 Astra in Codex. Some visual assets were created with Claude Opus 5.6.</p>
     <h3>Sketchfab models</h3>
     <ul>
       <li><a href="https://sketchfab.com/3d-models/pocong-scary-d67d45b786cb4b69b345aef43ea4f59b" target="_blank" rel="noopener noreferrer">Pocong (Scary)</a><span>fdhlan21</span><small>Adapted the shroud for car five and animated the jaw. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small></li>
@@ -137,6 +248,7 @@ button{font:inherit;color:inherit;cursor:pointer}#go{align-self:flex-start;borde
     <h3>Passengers, props and route</h3>
     <p class="creditNote">The office at Pulang, the startup where Kai used to work, was built in Three.js. The screens show how Figma, VS Code, Stack Overflow, Jira and Slack looked in 2019. The drinks, water jugs and Kapal Api sachets are based on designs from Jaga Minimarket. The takeaway cups and sandals are modeled after the <a href="https://about.starbucks.com/history/the-evolution-of-our-logo/" target="_blank" rel="noopener noreferrer">Starbucks siren</a> cup and the <a href="https://www.blibli.com/p/sandal-swallow-original-tipe-05-biru-size-9-12/ps--SWS-70050-00064" target="_blank" rel="noopener noreferrer">Swallow Classic 05</a>.</p>
     <p class="creditNote">The view from the office windows comes from <a href="https://commons.wikimedia.org/wiki/File:SCBD,_Jakarta.jpg" target="_blank" rel="noopener noreferrer">SCBD, Jakarta</a> by Muhammad Rasyid Prabowo, resized and toned for the scene, <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>. The adapted picture is shared under the same license.</p>
+    <p class="creditNote">Surface detail uses <a href="https://polyhaven.com/a/metal_plate_02" target="_blank" rel="noopener noreferrer">Metal Plate 02</a> by Rob Tuytel and <a href="https://polyhaven.com/a/old_linoleum_flooring_01" target="_blank" rel="noopener noreferrer">Old Linoleum Flooring 01</a> by Charlotte Baglioni, both <a href="https://polyhaven.com/license" target="_blank" rel="noopener noreferrer">CC0 from Poly Haven</a>.</p>
     <p class="creditNote">The train passengers use <a href="https://www.metahuman.com/license" target="_blank" rel="noopener noreferrer">MetaHuman</a> characters by Epic Games, dressed and posed for the carriage.</p>
     <p class="creditNote">Packaging textures use <a href="https://www.indomie.co.id/Product/Category/1" target="_blank" rel="noopener noreferrer">Indomie Mi Goreng</a> artwork and a <a href="https://www.static-src.com/wcsstore/Indraprastha/images/catalog/full/87/MTA-21622182/gudang-garam_gudang-garam-international-merah-12-box_full01.jpg" target="_blank" rel="noopener noreferrer">Gudang Garam International Filter</a> photo from Blibli via Jaga Minimarket.</p>
     <p class="creditNote">Route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
@@ -148,4 +260,5 @@ button{font:inherit;color:inherit;cursor:pointer}#go{align-self:flex-start;borde
     </section>
   </div>
 </dialog>
+<noscript><article style="position:fixed;inset:0;overflow:auto;padding:10vw;background:#080e0e"><h1>Kereta Malam</h1><p>Play a free psychological horror game on Jakarta’s last KRL train. Follow Kai from Palmerah to Sudimara.</p><p>Enable JavaScript and WebGL 2 to board the train.</p></article></noscript>
 <script type="module" src="/src/main.js"></script></body></html>

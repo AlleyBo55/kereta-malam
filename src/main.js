@@ -1,3 +1,4 @@
+import { EYE_HEIGHT, framePOV, placeHead, settleLook } from './pov.js'
 import './reload.js'
 import { poseCrowd } from './crowd.js'
 import { initialQuality, sampleCadence, shouldRender, tune, viewport } from './quality.js'
@@ -16,6 +17,7 @@ import { officeLook, react } from './reactions.js'
 import { kaiBody } from './kai-body.js'
 import { Story } from './story.js'
 import './story.css'
+import './menu.css'
 import './thoughts.css'
 import { Pause } from './pause.js'
 import './pause.css'
@@ -67,6 +69,7 @@ const R = (() => {
   try {
     return new THREE.WebGLRenderer({ canvas:cv, antialias:P.has('nofilm'), powerPreference:small ? 'default' : 'high-performance', preserveDrawingBuffer:P.has('shot') })
   } catch (error) {
+    go.dataset.failed = 'true'
     $('#go').textContent = 'Enable WebGL 2 and hardware acceleration to play.'
     throw error
   }
@@ -140,15 +143,14 @@ function showFatigue() {
   energy.style.transform = 'scaleX(' + level.toFixed(3) + ')'
 }
 
-const me = { x: 0, z: 8.15, yaw: 0, pit: -.05, ty: 0, tp: -.05, vx: 0, vz: 0, step: 0, eye: 1.52, fear: 0 }, keys = {}; const pc = P.get('cam'); if (pc) { const [x, y, z, a, b] = pc.split(',').map(Number); Object.assign(me, { x, eye: y, z, yaw: a, ty: a, pit: b, tp: b }) }
+const me = { x: 0, z: 8.15, yaw: 0, pit: -.05, ty: 0, tp: -.05, vx: 0, vz: 0, step: 0, eye: EYE_HEIGHT, fear: 0 }, keys = {}; const pc = P.get('cam'); if (pc) { const [x, y, z, a, b] = pc.split(',').map(Number); Object.assign(me, { x, eye: y, z, yaw: a, ty: a, pit: b, tp: b }) }
 let zoom=1
 function adjustZoom(value){
   zoom=THREE.MathUtils.clamp(value,.45,1.3)
   controls.zoomState(zoom)
 }
 function touchHelp(){
-  $('#walkHint').textContent='Move with the left stick. Drag on the right to look. Hold Run to sprint.'
-  $('#how').textContent='Use the stick to walk or swim. Hold Run to sprint. You can drag your thumb on Run to look around. Tap Turn to look behind you or Zoom for a closer look.'
+  $('#how').textContent='Walk or swim with the left stick. Drag on the right to look. Hold Run to sprint. Tap Turn to face the other way or Zoom to look closer. Tap a prompt to interact.'
 }
 const controls=bindControls({
   canvas:cv,camera:cam,me,locked:()=>!!(controlsLocked()||fatigue.down),
@@ -235,9 +237,14 @@ function walk(dt) {
   let lim = 1.08; for (const [a, b] of seatZ) if (me.z > a - .16 && me.z < b + .16) lim = Math.min(lim, .52); const az = Math.abs(me.z), e0 = Math.sign(me.z), open = rake.loop || rake.k + e0 >= 0 && rake.k + e0 < CARS; if (!pc || pc && window.__walk) { if (az > 8.6 && open && me.vz * e0 > .1) me.x *= Math.exp(-dt * 2.4); if (az > 9.42) { if (!open) me.z = e0 * 9.42; else if (Math.abs(me.x) > .32 && az < 9.6) me.z = e0 * 9.42; else lim = .24 } const atExit = story && !fatigue.down && night.home && night.car.doors.y > .96 && Math.abs(me.z - closestDoor(me.z)) < .38
     me.x = THREE.MathUtils.clamp(me.x, -lim, atExit ? 1.63 : lim); folk.avoid(me) } rake.cross(me, T); if (!night?.on && !night?.after && !cc.on && (rake.k === 0 && me.z < -6 || rake.k === CARS - 1 && me.z > 6)) night?.begin();
   }
-  { const w = 15, z = .95; me.wy = (me.wy || 0) + ((me.ty - me.yaw) * w * w - 2 * z * w * (me.wy || 0)) * dt; me.wp = (me.wp || 0) + ((me.tp - me.pit) * w * w - 2 * z * w * (me.wp || 0)) * dt; me.yaw += me.wy * dt; me.pit += me.wp * dt } const sp = Math.hypot(me.vx, me.vz); me.step += sp * dt * 5.2;
+  settleLook(me,dt)
+  const sp = Math.hypot(me.vx, me.vz)
+  me.step += sp * dt * 5.2
   const phase = water > .62 ? me.step : (me.gaitPhase ?? me.step)
-  const b = still ? 0 : 1, w = calm ? .3 : 1; hand.fear = me.fear; if (b) hand.move(dt, !!night?.on && !night.wait && night.lit[0] < .06, sp, phase, cam.fov / 62, ride.v / 23.5); me.fear = hand.fear; const sd = Math.sin(phase) * .012 * sp * w + hand.x; cam.position.set(me.x + sd * Math.cos(me.yaw) + sway.value.x * .10 * b, me.eye + (.5 - .5 * Math.cos(phase * 2 - .34 * Math.sin(phase * 2))) * .017 * sp * w + hand.y + jolt * .004, me.z - sd * Math.sin(me.yaw) + sway.value.y * .05); cam.rotation.set(me.pit + hand.pitch + jolt * .0022, me.yaw + hand.yaw, -sway.value.x * .10 * b - (me.wy || 0) * .005 * b * w + hand.roll + Math.sin(phase) * .0035 * sp * w)
+  hand.fear=me.fear
+  if (!still) hand.move(dt, !!night?.on && !night.wait && night.lit[0]<.06, sp, phase, cam.fov/62, ride.v/23.5)
+  me.fear=hand.fear
+  placeHead(cam,me,hand,sway.value,phase,sp,jolt,still,calm,water)
   if (story && !calm && !still) react(cam,night,dt)
   if (story && night.floodExit && !calm && !still && !fatigue.down) {
     // Lift over the lip and settle on the opposite floor. The joint wraps
@@ -291,17 +298,29 @@ function size() {
   if(cv.width!==Math.floor(w*pixelRatio)||cv.height!==Math.floor(h*pixelRatio)){
     R.setDrawingBufferSize(w,h,pixelRatio)
   }
-  cam.aspect = w / h; cam.fov = cc.on ? THREE.MathUtils.clamp(2 * Math.atan(.86 / Math.min(1, Math.max(.62, cam.aspect * .8))) * 180 / Math.PI, 76, 100) * Math.min(1, zoom) : THREE.MathUtils.clamp(2 * Math.atan(Math.tan((COMMUTE ? 31.2 : 27.75) * Math.PI / 180) * Math.max(1, 1.25 / cam.aspect) ** .55) * 180 / Math.PI, 47, 78) * zoom; cam.updateProjectionMatrix() } addEventListener('resize', requestResize); size(); let lz = 1;
+  cam.aspect = w / h
+  if (COMMUTE && !cc.on) framePOV(cam,zoom)
+  else cam.fov = cc.on ? THREE.MathUtils.clamp(2 * Math.atan(.86 / Math.min(1, Math.max(.62, cam.aspect * .8))) * 180 / Math.PI, 76, 100) * Math.min(1, zoom) : THREE.MathUtils.clamp(2 * Math.atan(Math.tan((COMMUTE ? 31.2 : 27.75) * Math.PI / 180) * Math.max(1, 1.25 / cam.aspect) ** .55) * 180 / Math.PI, 47, 78) * zoom
+  cam.updateProjectionMatrix()
+}
+addEventListener('resize', requestResize); size(); let lz = 1;
 // ---------- frame: resolution follows the device so it stays smooth
 let last = 0, ema = 16, held = 0, fr = 0; const fru = new THREE.Frustum(), pm = new THREE.Matrix4(), stat = { fatigue, q, ride, me, folk, R, view, go2, fps: 0, cam, scene, film, rake, ms: 0 };
 if (import.meta.env.DEV || import.meta.env.MODE==='test' || PREVIEW || globalThis.__assets) window.__krl=stat
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) resetControls() })
 const turnButton = $('#turn')
 let inputPaused = false, lastPanel, lastPanelWidth, lastPanelHeight
+let titleYaw=0, titlePitch=0, titleEase=0
 function frame(now) {
   if (!document.hidden && (!run || story?.n.wait)) sampleCadence(q,now)
   requestAnimationFrame(frame)
   if (!shouldRender(now - last, cc.on || story?.n.wait)) return
+  // A modal obscures the title scene. Keep its last frame until dismissal,
+  // but redraw on rotation so WebGL never presents a cleared buffer.
+  if (night?.wait && fr && !resizePending && document.querySelector('dialog[open]')) {
+    last=now
+    return
+  }
   const raw = last ? now - last : 16.67; last = now; const dt = Math.min(.05, raw / 1000), routeDt = story ? Math.min(.25, raw / 1000) : dt; if (!run || document.hidden || story?.done || pause.active || story?.dialogue?.active && !story.dialogue.live && !story.dialogue.frame) return
   if (story && streamGate(stream.advance(night)))return
   T += dt; fr++; const c0 = performance.now(); if (!P.has('halt') && !night?.on) ride.step(dt); if(!story?.dialogue.active) night?.update(routeDt, T); train(dt)
@@ -344,6 +363,22 @@ function frame(now) {
     }
   }
   else { cam.position.set(me.x, me.eye, me.z); cam.rotation.set(me.pit, me.yaw, 0) }
+  // Frame the title over the darker side of the carriage without moving
+  // the player. The journey, previews and explicit camera positions keep
+  // their own poses. Restore the player's view as the title fades.
+  if (night?.wait && !PREVIEW && !pc && COMMUTE) {
+    const portrait=innerHeight>=innerWidth
+    titlePitch=portrait ? -.28-me.pit : 0
+    titleYaw=portrait ? 0 : .21
+    titleEase=1
+  } else if (titleEase>0) {
+    titleEase=calm || still ? 0 : Math.max(0,titleEase-routeDt/.48)
+  }
+  if(titleEase>0) {
+    const blend=titleEase*titleEase*(3-2*titleEase)
+    cam.rotation.x+=titlePitch*blend
+    cam.rotation.y+=titleYaw*blend
+  }
   if (story) {
     if (!night.puzzle) inputPaused = false
     const blocked = !!(night.puzzle || fatigue.down)
@@ -417,26 +452,23 @@ go.onclick = () => location.reload() });
 let run = false, refl = null, D, hz, night = null, story = null; $('#how').textContent = touch ? 'Drag on the left to walk and on the right to look around.' : 'Drag to look, WASD to walk, scroll to zoom, C for CCTV.';
 let titleMuted=false
 const pause = new Pause({getStory:()=>story,snd,resetControls})
-const credits = $('#artCredits')
+const help = $('#help'), credits = $('#artCredits')
 $('#activityNote').hidden = !COMMUTE || location.protocol==='file:' || !!globalThis.__assets
-$('#aboutButton').onclick = () => {
-  credits.showModal()
-  credits.querySelector('.creditsBody').scrollTop = 0
-}
-credits.onclick = event => {
-  if(event.target!==credits) return
-  const r=credits.getBoundingClientRect()
-  if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) credits.close()
-}
-$('#helpButton').onclick = () => {
-  const box = $('#help')
-  box.hidden = !box.hidden
-  $('#helpButton').setAttribute('aria-expanded', String(!box.hidden))
-  if (!box.hidden) box.scrollIntoView({block:'nearest'})
+for (const [button,dialog] of [[$('#helpButton'),help],[$('#aboutButton'),credits]]) {
+  button.onclick = () => {
+    dialog.showModal()
+    button.setAttribute('aria-expanded','true')
+    dialog.querySelector('.helpBody,.creditsBody').scrollTop = 0
+  }
+  dialog.onclose = () => button.setAttribute('aria-expanded','false')
+  dialog.onclick = event => {
+    if(event.target!==dialog) return
+    const r=dialog.getBoundingClientRect()
+    if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close()
+  }
 }
 if (COMMUTE) {
   if(touch)touchHelp()
-  else $('#walkHint').textContent='Hold W to walk. Drag to look around. Press F to interact or Space to turn around.'
   loadRecordings()
   // Start the same continuous score on the title when autoplay is allowed.
   // The first trusted gesture resumes the same context in stricter browsers.
@@ -447,18 +479,17 @@ if (COMMUTE) {
   }
   document.body.classList.add('commute')
   initRankings()
-  $('#warn').textContent = 'Headphones recommended · Blood, flooding, flashing lights and jump scares · AI voices'
   if (PREVIEW) {
-    $('#premise').textContent = 'Scene preview. Start at Palmerah to play for a score.'
-    $('#warn').textContent = 'Blood, flooding, flashing lights and jump scares · AI voices'
-    $('#rute').hidden = true
+    $('#departure').textContent='Scene preview · Unranked'
+    $('#rute').hidden=true
   }
-  if(!touch)$('#how').textContent='Move with WASD and drag to look around. Press Space to turn around or F to interact. Hold Shift to sprint. Let go before you run out of stamina.'
+  if(!touch)$('#how').textContent='Move with WASD, drag to look and scroll to zoom. Hold Shift to sprint. Press Space to turn around or F to interact.'
 } else {
-  $('#title').textContent = DARK ? 'Last train' : 'Commuter Line'
-  $('#ka').textContent = DARK ? 'KA 1804 to Rangkasbitung' : 'To Tanah Abang'
-  $('#premise').hidden = $('#rute').hidden = !DARK
-  $('#warn').textContent = DARK ? 'Contains flashing lights and blood.' : ''
+  $('#title').textContent = 'Commuter Line'
+  $('#title').removeAttribute('aria-label')
+  $('#ka').textContent = 'To Tanah Abang'
+  $('#rules').textContent = 'Explore the carriage on the way to Tanah Abang.'
+  $('#timetable').hidden = true
 }
 function far() { const tk = import.meta.env.VITE_CESIUM_ION_TOKEN; if (tk && !small && !P.has('nohz')) import('./horizon.js').then(m => { hz = stat.hz = new m.Horizon(scene, tk, view, ride); setInterval(() => { const c = hz.credit(); if (c) $('#osm').textContent = '© OpenStreetMap contributors · ' + c }, 4000) }).catch(e => console.warn('horizon', e)); }
 /** the daylight half: scenery, light and faces arrive quietly during the night, so the ride can open at once */
@@ -628,7 +659,7 @@ function soundLabel() {
   const label = () => {
     if (!document.body.classList.contains('in')) {
       const playing=!titleMuted && snd.on && snd.c?.state==='running' && !!snd.mix.music
-      $('#testAudio').textContent = playing ? 'Music on' : 'Play music'
+      $('#testAudio').title = playing ? 'Mute music' : 'Play music'
       $('#testAudio').setAttribute('aria-pressed',String(!!playing))
     }
     $('#snd').textContent = !snd.on ? 'Sound off' : snd.c?.state === 'running' ? 'Sound on' : 'Tap for sound'

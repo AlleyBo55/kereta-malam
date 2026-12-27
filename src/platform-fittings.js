@@ -290,11 +290,48 @@ export function platformFittings(i, section) {
   } else {
     hang(1,'kai',1.75,9.9,2.62,2.1,.46,.08);
     plate(1,'post',2.775,6,1.68,.21,1.05,.02);plate(1,'post',2.775,14,1.68,.21,1.05,.02);
-    plate(1,'kai',5.42,hall?6.3:12,1.52,2.3,.5);
+    // At the two playable exits the line of sight to a 6.3 m sign ran
+    // straight through a column. Keep the boards between uprights.
+    plate(1,'kai',5.42,hall?4.72:12,1.52,2.3,.5);
     if(hall) {
+      plate(1,'kai',5.42,18.95,1.52,2.05,.45);
       hang(1,'led',1.45,1.9,2.66,1.5,.26,3.2);
       hang(1,'exit',4.45,13.6,2.6,1.47,.389,.14,3.2);
       plate(1,'map',5.42,10.4,1.42,.70,.89);plate(1,'notice',5.42,15.3,1.5,.96,.30);
+      // The butterfly roof drains at the posts. A matching pair of
+      // slotted castings takes surface water from behind the tactile band.
+      // The dark bed is 1 mm over the baked slab, blades another 3 mm up.
+      function drain(x,z) {
+        const top=(u,v,w,d,h,c)=>quad('solid',x+u,h,z+v,[w,0,0],[0,0,-d],c);
+        const iron=[.224,.226,.212],rim=[.51,.51,.48];
+        top(0,0,.194,.522,-.029,[.011,.014,.013]);
+        for(const s of [-1,1]) {
+          top(.082*s,0,.015,.50,-.026,iron);
+          top(0,.243*s,.16,.017,-.026,iron);
+          top(.076*s,0,.003,.496,-.025,rim);
+          for(const t of [-1,1]) top(.071*s,.243*t,.008,.008,-.024,rim);
+        }
+        for(let j=-9;j<=9;j++){
+          const v=j*.024;
+          top(0,v,.148,.012,-.026,j%5===0?[.18,.153,.111]:iron);
+          quad('solid',x,-.027,z+v+.007,[.148,0,0],[0,.002,-.003],rim,.034);
+        }
+        top(0,0,.009,.474,-.025,iron);
+      }
+      for(const along of [2,6,10,14,18])drain(4.54,-along-.415);
+      for(const along of [4.5,9.5,14.5,19.5])drain(2.91,-along);
+      // Run a clipped steel conduit from the lamp circuit into the
+      // weatherproof box. Mount to the real 220 mm wide painted post.
+      for(const along of [6,14,18]){
+        const z=-along+.06;
+        box(4.397,1.565,z,.022,2.87,.022,metal);
+        for(const y of [.54,1.05,2.29,2.80])box(4.39,y,z,.039,.016,.052,grey);
+        box(4.375,.80,z,.076,.214,.14,metal);
+        box(4.33,.80,z,.014,.203,.135,grey);
+        box(4.33,.913,z,.101,.013,.166,metal);
+        for(const t of [-1,1])for(const h of [-1,1])
+          quad('solid',4.321,.80+h*.081,z+t*.047,[0,0,.011],[0,.011,0],dark);
+      }
     }
     for(const [id,d] of [['line2',1.05],['line3',5.5]]) hang(-1,id,d,5.8,2.62,.42,.54,.08,3.35);
     for(const a of [2,10,18]) plate(-1,'post',3.075,a,1.68,.21,1.05,.02);

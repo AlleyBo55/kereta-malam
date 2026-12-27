@@ -61,11 +61,13 @@ export function initRankings() {
   dialog.innerHTML = `
     <header>
       <div><span>Palmerah → Sudimara</span><h2 id="rankTitle">Leaderboard <small>Top 200</small></h2></div>
-      <button type="button" autofocus>Close</button>
-      <p>Each run gets its own row. Ties favor faster times, then fewer mistakes, then earlier entries.</p>
+      <button type="button" aria-label="Close leaderboard" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+      </button>
     </header>
     <div class="rankList" hidden tabindex="0" aria-label="Scores" role="region">
       <table aria-label="Player rankings">
+        <caption>Ties go to faster runs, then fewer mistakes, then earlier entries.</caption>
         <thead><tr><th scope="col" aria-label="Rank">#</th><th scope="col">Player</th><th scope="col">Mistakes</th><th scope="col">Time</th><th scope="col">Score</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -73,11 +75,19 @@ export function initRankings() {
     <footer>
       <div class="rankInfo"><span role="status"></span></div>
       <nav hidden aria-label="Leaderboard pages">
-        <button type="button" class="rankFirst" aria-label="First page" title="First page">«</button>
-        <button type="button" class="rankPrev" aria-label="Previous page" aria-keyshortcuts="ArrowLeft" title="Previous page">‹</button>
+        <button type="button" class="rankFirst" aria-label="First page" title="First page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14m12-14-7 7 7 7"/></svg>
+        </button>
+        <button type="button" class="rankPrev" aria-label="Previous page" aria-keyshortcuts="ArrowLeft" title="Previous page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
         <select aria-label="Go to page"></select>
-        <button type="button" class="rankNext" aria-label="Next page" aria-keyshortcuts="ArrowRight" title="Next page">›</button>
-        <button type="button" class="rankLast" aria-label="Last page" title="Last page">»</button>
+        <button type="button" class="rankNext" aria-label="Next page" aria-keyshortcuts="ArrowRight" title="Next page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="rankLast" aria-label="Last page" title="Last page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 5l7 7-7 7"/></svg>
+        </button>
       </nav>
       <button type="button" class="rankRetry" hidden>Retry</button>
     </footer>`
@@ -145,7 +155,9 @@ export function initRankings() {
     if (select.options.length !== pages) {
       select.replaceChildren()
       for (let i = 0; i < pages; i++) {
-        select.add(new Option('Page ' + (i + 1) + ' of ' + pages, i * limit))
+        const option = new Option((i + 1) + ' / ' + pages, i * limit)
+        option.setAttribute('aria-label', 'Page ' + (i + 1) + ' of ' + pages)
+        select.add(option)
       }
     }
     select.value = offset
