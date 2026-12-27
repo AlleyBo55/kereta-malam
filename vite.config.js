@@ -63,7 +63,7 @@ export default {
     transformIndexHtml(_html, context) {
       const files=Object.fromEntries(Object.entries(recordings()).map(([k,n])=>[k,'/audio/'+n]))
       const tags=[{tag:'script',children:'globalThis.__krlAudio='+JSON.stringify(files),injectTo:'head'}]
-      if (context.server && existsSync('.work/krl-progress.json')) {
+      if (context.server && new URL(context.originalUrl || context.path,'http://localhost').searchParams.has('progress') && existsSync('.work/krl-progress.json')) {
         tags.push({tag:'script', attrs:{src:'/krl-progress.js',defer:true},injectTo:'body'})
       }
       return tags

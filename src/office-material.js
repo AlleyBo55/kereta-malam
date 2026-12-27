@@ -6,7 +6,8 @@ const types={
   satin:[.48,0,0], matte:[.82,0,0], rubber:[.68,0,0], gloss:[.16,0,0], ceramic:[.11,0,0],
   wood:[.42,0,1], fabric:[.95,0,2], knit:[1,0,3], brushed:[.33,1,4], chrome:[.13,1,0],
   metal:[.42,.9,0], powder:[.56,0,5], plaster:[.9,0,6], concrete:[.8,0,7], leaf:[.38,0,8],
-  paper:[.92,0,9], glass:[.05,0,0], leather:[.52,0,10], net:[.74,0,11], ply:[.55,0,12], soil:[1,0,7], emit:[1,0,0]
+  paper:[.92,0,9], glass:[.05,0,0], leather:[.52,0,10], net:[.74,0,11], ply:[.55,0,12], soil:[1,0,7], emit:[1,0,0],
+  duct:[.43,.91,13]
 }
 export const MATERIAL=Object.fromEntries(Object.keys(types).map((k,i)=>[k,i]))
 const table=Object.values(types).map(([r,m,p])=>`vec3(${r.toFixed(3)},${m.toFixed(2)},${p.toFixed(1)})`)
@@ -269,6 +270,16 @@ export function surfaceMaterial(shared,lamps,small,fixed,net) {
           float y=P.y/.0028+.15*texture2D(noise,G*vec2(1.3,.2)).r,w=fwidth(y),q=fract(y*.5);
           float ply=mix(.5,smoothstep(.0,.06,q)-smoothstep(.5,.56,q),1.-smoothstep(.35,1.2,w));
           base*=(.62+.52*ply)*(.88+.24*texture2D(noise,G*vec2(31.,31.)).g);
+        } else if(pattern==13){
+          // Rolled galvanised steel. Dust catches beneath the lips of the
+          // actual 33 mm collars, which start 7.1 m behind the room origin.
+          float joint=abs(fract((P.z+7.0835)/1.1+.5)-.5)*1.1;
+          float ring=(1.-smoothstep(.016,.052,joint))*(1.-smoothstep(.03,.15,fwidth(P.z)));
+          vec4 zinc=texture2D(noise,G*3.1);
+          float age=texture2D(noise,G*vec2(.57,1.62)).r;
+          rough+=.17*(age-.5)+.14*(zinc.r-.5)+.17*ring;
+          base*=(.89+.11*age+.09*(zinc.g-.5))*(1.-.46*ring);
+          n=tilt(n,P,G,.05*(zinc.ba-.5)*(1.-far));
         } else if(pattern==4){
           float hair=texture2D(noise,G*vec2(1.6,190.)).g;
           float smudge=texture2D(noise,G*3.1).r;
@@ -498,26 +509,37 @@ export function floorMaterial(shared,lamps,small) {
         } else {
           // Half-metre tiles, each turned a quarter from its neighbour.
           vec2 g=(p+vec2(6.,7.65))/.5,id=floor(g),c=fract(g)-.5;
-          float turned=mod(id.x+id.y,2.),pick=hash(id).x;
-          // Charcoal with a few quiet tiles, as laid by any fit-out of 2019.
-          base=vec3(.090,.095,.099)*(.90+.20*hash(id+3.).y);
-          if(pick>.93)base=vec3(.062,.088,.086); else if(pick>.80)base=vec3(.128,.130,.128); else if(pick<.10)base=vec3(.060,.064,.069);
-          vec2 q=(turned>.5?p:p.yx)/.5+hash(id),gx=dFdx(p)/.5,gy=dFdy(p)/.5;
+          vec2 seed=hash(id);
+          float turned=mod(id.x+id.y,2.),pick=seed.x;
+          // Small dye-lot differences. Old tiles fade into one another
+          // where footsteps have bent the pile across their joints.
+          float dust=texture2D(noise,p*.23).r;
+          float worn=1.-smoothstep(.14,1.14,abs(p.x)+.48*(dust-.5));
+          base=vec3(.090,.095,.099)*(.94+.12*seed.y);
+          if(pick>.93)base=vec3(.068,.090,.089); else if(pick>.80)base=vec3(.108,.111,.110); else if(pick<.10)base=vec3(.073,.079,.084);
+          base=mix(base,vec3(.087,.090,.090),.52*worn);
+          vec2 q=(turned>.5?p:p.yx)/.5+seed,gx=dFdx(p)/.5,gy=dFdy(p)/.5;
           if(turned<.5){gx=gx.yx;gy=gy.yx;}
-          vec3 yarn=textureGrad(grains,vec3(q,4.),gx,gy).rgb,lift=textureGrad(grains,vec3(q,5.),gx,gy).rgb;
-          base*=1.12*mix(vec3(1.),2.*yarn*yarn,.74);
-          // Trodden flat in places, and never quite clean.
-          base*=(.86+.28*texture2D(noise,p*.6).r)*(1.+.16*(texture2D(noise,p*2.3).r-.5));
-          // Darker along the way everybody walks.
-          float worn=1.-smoothstep(.2,1.1,abs(p.x)+.5*(texture2D(noise,p*.23).r-.5));
-          base*=1.-.16*worn;
+          vec3 lift=textureGrad(grains,vec3(q,5.),gx,gy).rgb;
+          // 2 mm peak relief for the loose loops. Keep the derivatives in
+          // room space so the yarn mip stays stable when stepping over seams.
+          float nap=1.-.45*worn;
+          vec2 view=turned>.5?V.xz:V.zx;
+          q+=view*(lift.b-.5)*(.004*nap/max(.4,V.y));
+          vec3 yarn=textureGrad(grains,vec3(q,4.),gx,gy).rgb;
+          base*=1.10*mix(vec3(1.),2.*yarn*yarn,.60*nap);
+          vec4 track=texture2D(noise,p*vec2(.61,.43));
+          float lint=texture2D(noise,p*2.3).r;
+          base*=(.78+.44*track.r)*(1.+.22*(lint-.5));
+          base*=1.-(.11+.19*(1.-dust))*worn;
           // Keep the tile joints from sparkling as the camera moves.
           vec2 pixel=max(abs(gx)+abs(gy),vec2(.007));
           if(turned<.5)pixel=pixel.yx;
           vec2 seam=(1.-smoothstep(vec2(0.),pixel,.5-abs(c)))*(.007/pixel);
-          base*=1.-.40*max(seam.x,seam.y);
-          bump=2.4*(lift.rg-.5);
+          base*=1.-.33*nap*max(seam.x,seam.y);
+          bump=2.4*nap*(lift.rg-.5);
           if(turned<.5)bump=bump.yx;
+          bump+=.12*(track.ba-.5)-.10*sign(c)*seam;
           if(rug>-.05)E*=.6+.4*smoothstep(0.,.05,-rug);
           if(pantry>-.03){base=vec3(.30);rough=.38;F=.5;}
         }

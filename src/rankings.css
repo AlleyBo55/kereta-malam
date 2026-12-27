@@ -12,18 +12,17 @@
 :is(#rankings,#scoreDialog) :is(input,button,a,select):focus-visible,.rankList:focus-visible {
   outline:2px solid var(--rank-accent); outline-offset:2px;
 }
-#scoreDialog button:disabled {color:#87857d;border-color:var(--rank-line);cursor:default}
 #rankings {width:min(100%,484px);margin:22px 0 24px;color:var(--rank-ink)}
 #rankings:empty {display:none}
 .rankSummary {
   display:flex; gap:clamp(10px,4vw,32px);align-items:center;
   border-block:1px solid var(--rank-line); padding:12px 0;
 }
-#scoreDialog header span,.rankSummary span,#scoreDialog th {
+.rankSummary span {
   display:block;font:600 11px/1.5 var(--rank-font);text-transform:uppercase;letter-spacing:.06em;color:var(--rank-dim);
 }
 .rankSummary b {font:500 clamp(16px,2vw,22px)/1.35 var(--rank-font)}
-.rankSummary div:first-child b,#scoreDialog td:last-child {color:var(--rank-accent)}
+.rankSummary div:first-child b {color:var(--rank-accent)}
 .rankSummary button {margin-left:auto}
 #rankings .scoreEntry {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
 #rankings label,#rankNotice {font:13px/1.45 var(--rank-font);color:var(--rank-ink)}
@@ -38,78 +37,105 @@
 #rankNotice {margin:10px 0 0;text-wrap:pretty}
 #rankNotice:empty {margin:0}
 #rankNotice[data-error],#scoreDialog [data-error] {color:var(--rank-accent)}
+
+/* Keep the heading and pager in sight while the standings scroll. */
 #scoreDialog {
-  width:min(576px,100% - 2 * var(--edge));max-width:none;
-  max-height:calc(100% - 2 * max(var(--base),var(--top)));
-  margin:auto;padding:0;border:1px solid #d7d0bb59;border-top:3px solid var(--rank-accent);border-radius:3px;
-  background:#0c1717;color:var(--rank-ink);box-shadow:0 16px 70px #0008;
-  --pad:clamp(12px,3.5vw,26px);
+  --rank-accent:#ff553b;
+  --rank-line:#bbd6ce30;
+  --rank-dim:#adbfbb;
+  --pad:clamp(14px,3.5vw,28px);
+  --side:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --inset:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  width:min(630px,100% - 2 * var(--side));max-width:none;
+  max-height:min(820px,100% - 2 * var(--inset));
+  max-height:min(820px,100dvh - 2 * var(--inset));
+  margin:auto;padding:0;border:1px solid #bbd6ce50;border-radius:3px;
+  background:#0b1212;color:var(--rank-ink);box-shadow:0 20px 90px #000b;color-scheme:dark
 }
 #scoreDialog[open] {display:flex;flex-direction:column}
-#scoreDialog::backdrop {background:#040403c9}
+#scoreDialog::backdrop {background:rgba(1,6,6,.73)}
 #scoreDialog header,#scoreDialog footer {
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:12px var(--pad);flex:none;
+  padding:14px var(--pad);flex:none;
 }
-#scoreDialog header {padding-top:18px;flex-wrap:wrap;gap:8px}
-#scoreDialog h2 {font:700 clamp(21px,5vw,28px)/1.16 system-ui;margin:3px 0 0}
-#scoreDialog h2 small {font:600 12px var(--rank-font);color:var(--rank-dim);letter-spacing:.04em;text-transform:uppercase}
-#scoreDialog header span {color:var(--rank-accent)}
-#scoreDialog header p {margin:0;color:var(--rank-dim);font:13px/1.4 system-ui;text-wrap:pretty}
-#scoreDialog footer {flex-wrap:wrap;font:13px/1.5 var(--rank-font);color:var(--rank-dim);border-top:1px solid var(--rank-line)}
-#scoreDialog .rankInfo {display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+#scoreDialog header {padding-block:22px;border-bottom:1px solid var(--rank-line)}
+#scoreDialog header span,#scoreDialog th {
+  font:600 11px/1.5 var(--rank-font);text-transform:uppercase;letter-spacing:.075em;color:var(--rank-dim);
+}
+#scoreDialog header span {display:flex;align-items:center;gap:9px}
+#scoreDialog header span::before {content:'';height:2px;width:22px;background:var(--rank-accent)}
+#scoreDialog h2 {font:700 clamp(21px,5vw,30px)/1.18 system-ui;letter-spacing:-.03em;margin:6px 0 0}
+#scoreDialog h2 small {margin-left:5px;font:600 12px var(--rank-font);color:#ff7963;letter-spacing:.04em;text-transform:uppercase}
+#scoreDialog :is(button,select) {background:#131e1e;border-color:var(--rank-line);cursor:pointer}
+#scoreDialog header button,#scoreDialog nav button {
+  display:grid;place-items:center;flex:none;width:44px;padding:0;background:transparent;border-color:transparent
+}
+#scoreDialog header button {border-color:var(--rank-line)}
+#scoreDialog svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#scoreDialog footer {flex-wrap:wrap;font:13px/1.5 var(--rank-font);color:var(--rank-dim)}
+#scoreDialog .rankInfo {display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #scoreDialog .rankInfo a {white-space:nowrap;color:var(--rank-ink);text-underline-offset:3px;text-decoration-color:#abc3b890}
-#scoreDialog .rankInfo a:hover {color:var(--rank-accent)}
+#scoreDialog .rankInfo a:hover {color:#ff7963}
 #scoreDialog .rankInfo a::after {content:" ↗";color:var(--rank-accent)}
-#scoreDialog nav {display:flex;gap:5px}
-#scoreDialog nav button {width:44px;padding:0;font:500 23px/1 system-ui}
-#scoreDialog nav select {cursor:pointer;color:var(--rank-accent);padding-inline:9px;background:#1a2525}
-.rankList {overflow:auto;overscroll-behavior:contain;scroll-padding-top:36px;min-height:0;touch-action:pan-y}
+#scoreDialog nav {display:flex;align-items:center;gap:2px}
+#scoreDialog nav select {min-width:0;text-align:center;padding-inline:8px;font-size:14px}
+#scoreDialog button:disabled {color:#61706d;cursor:default}
+#scoreDialog .rankList {
+  overflow:auto;overscroll-behavior:contain;scroll-padding-top:40px;min-height:0;touch-action:pan-y;
+  border-bottom:1px solid var(--rank-line);scrollbar-color:#516260 transparent;scrollbar-width:thin
+}
 #scoreDialog .rankList:focus-visible {outline-offset:-2px}
 #scoreDialog table {width:100%;border-spacing:0;font:14px/1.4 var(--rank-font);text-align:right}
-#scoreDialog :is(th,td) {padding:10px 8px}
-#scoreDialog th {display:table-cell;position:sticky;top:0;background:#1a2928}
-#scoreDialog td {border-bottom:1px solid #d7d0bb1c}
-#scoreDialog tr:last-child td {border:0}
+#scoreDialog caption {
+  caption-side:bottom;text-align:left;padding:15px var(--pad);font:13px/1.5 system-ui;
+  color:var(--rank-dim);text-wrap:pretty;
+}
+#scoreDialog :is(th,td) {padding:11px 12px}
+#scoreDialog th {position:sticky;top:0;background:#172322}
+#scoreDialog td {border-bottom:1px solid #bbd6ce1c}
 #scoreDialog :is(th,td):first-child {padding-left:var(--pad);color:var(--rank-dim)}
 #scoreDialog :is(th,td):nth-child(2) {text-align:left;width:100%;overflow-wrap:anywhere}
+#scoreDialog td:nth-child(2) {font:550 15px/1.35 system-ui;text-wrap:balance}
 #scoreDialog :is(th,td):last-child {padding-right:var(--pad);font-weight:700}
-#scoreDialog tr[aria-current] {background:#38251b;box-shadow:inset 3px 0 var(--rank-accent)}
+#scoreDialog td:last-child {color:#ff826b}
+#scoreDialog tr[aria-current] {background:#33201b;box-shadow:inset 3px 0 var(--rank-accent)}
 @media (hover:hover) {
-  #rankings button:enabled:hover,#scoreDialog :is(button,select):enabled:hover {border-color:var(--rank-accent);background:#3e281e}
+  #rankings button:enabled:hover {border-color:var(--rank-accent);background:#3e281e}
+  #scoreDialog :is(button,select):enabled:hover {border-color:var(--rank-accent);background:#30201d}
+  #scoreDialog tbody tr:not([aria-current]):hover {background:#142020}
 }
-@media (max-width:560px) {
-  #scoreDialog {width:calc(100% - 20px)}
-  #scoreDialog .rankInfo {width:100%;flex-direction:row;align-items:center;justify-content:space-between}
+@media (max-width:540px) {
+  #scoreDialog header {padding-block:16px}
+  #scoreDialog :is(th,td) {padding-inline:6px}
+  #scoreDialog footer {gap:3px;padding-block:8px}
+  #scoreDialog .rankInfo {flex:1 0 100%;flex-direction:row;align-items:center;justify-content:space-between}
+  #scoreDialog .rankInfo a {padding-block:8px}
   #scoreDialog .rankInfo:has([data-error]) {display:contents}
   #scoreDialog [data-error] {width:100%}
   #scoreDialog nav {width:100%}
-  #scoreDialog nav select {flex:1;min-width:0;text-align:center}
+  #scoreDialog nav select {flex:1;font-size:16px}
 }
 @media (max-width:480px) {
   #rankings button {font-size:12px;padding-inline:8px}
   .rankSummary {gap:10px;flex-wrap:wrap}
   .rankSummary span {font-size:10px;letter-spacing:0}
-  #scoreDialog table {font-size:12px}
-  #scoreDialog :is(th,td) {padding:10px 5px}
-  #scoreDialog th {font-size:10px;letter-spacing:0}
+  #scoreDialog table {font-size:13px}
+  #scoreDialog td:nth-child(2) {font-size:14px}
+  #scoreDialog th {font-size:10px;letter-spacing:.02em}
   #scoreDialog footer {font-size:12px}
-  #rankings label,#rankNotice {font-size:13px}
 }
 @media (max-width:370px) {
-  #scoreDialog nav {gap:3px}
-  #scoreDialog nav button {width:36px}
-  #scoreDialog nav select {font-size:12px;padding-inline:4px}
+  #scoreDialog {--pad:10px}
+  #scoreDialog :is(th,td) {padding-inline:3px}
+  #scoreDialog table {font-size:12px}
+  #scoreDialog nav select {padding-inline:2px;font-size:14px}
 }
 @media (max-height:560px) {
-  #scoreDialog {width:min(576px,100% - 20px);max-height:calc(100% - 16px);--pad:14px}
-  #scoreDialog header,#scoreDialog footer {padding-block:7px}
+  #scoreDialog {--pad:14px}
+  #scoreDialog header,#scoreDialog footer {padding-block:6px}
   #scoreDialog h2 {font-size:21px;margin:0}
   #scoreDialog header span {display:none}
-  #scoreDialog header p {font-size:12px}
   #scoreDialog :is(th,td) {padding-block:6px}
-  #scoreDialog nav {gap:3px}
-  #scoreDialog nav select {padding-inline:5px}
 }
 #rankings .rankBonus {margin-top:8px;color:var(--rank-dim);font:12px/1.6 var(--rank-font);text-wrap:balance}
 #rankings .scoreEntry[hidden] {display:none}

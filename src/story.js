@@ -1,3 +1,4 @@
+import { EYE_HEIGHT, PLATFORM_MARK } from './pov.js'
 import { callLength, leadLine, leadJaw, mutter, platformVoice, sceneVoice, visitorLine } from './recordings.js'
 import { sceneCues } from './scene-cues.js'
 import { carryWater } from './afterwater.js'
@@ -614,12 +615,15 @@ export class Story {
         const u=Math.min(1,Math.max(0,(v-lo)/(hi-lo)))
         return u*u*(3-2*u)
       }
-      const duration=(3.21-a.x)/1.12+.37
+      // Take one more step clear of the tactile band. From this mark
+      // the 28 mm gate includes the hood, waist stripe and both jambs.
+      const mark=PLATFORM_MARK
+      const duration=(mark-a.x)/1.12+.37
       const k=smooth(.68,.68+duration)
       const end=.68+duration
       const elapsed=t-end
       const oldX=m.x,oldZ=m.z
-      m.x=a.x+(3.21-a.x)*k
+      m.x=a.x+(mark-a.x)*k
       m.z=a.z+(closestDoor(a.z)-a.z)*smooth(.16,.84)
       const dx=m.x-oldX,dz=m.z-oldZ
       const travel=Math.hypot(dx,dz)
@@ -636,7 +640,7 @@ export class Story {
       m.tp=m.pit=pitch+(-1.39-pitch)*look
       const crossing=smooth(1.36,1.84,m.x)
       const walking=smooth(0,.52,Math.abs(m.vx))
-      m.eye=1.52-.03*crossing-(n.calm?0:.052*look+.011*walking*Math.cos(2*m.step))
+      m.eye=EYE_HEIGHT-.03*crossing-(n.calm?0:.052*look+.011*walking*Math.cos(2*m.step))
       m.onPlatform=m.x>=1.62
       if(m.onPlatform && !a.steppedOut) {
         a.steppedOut=true

@@ -77,7 +77,12 @@ const extraV = `
     vec4 w=mix(uPd[i0],uPd[i1],fract(iPh*3.7))*(1.-iHold)*(.80+.40*fract(iPh*5.3));
     mat2 local=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
     vec2 swing=w.xy*local;
-    float pin=.185;
+    // The transverse bars over the doorways use shorter webbing. Pull
+    // the entire keeper up as one piece. The long side straps retain
+    // their original reach so they still close into the riders' hands.
+    float lift=.095*abs(instanceMatrix[0].x);
+    float pin=.185-lift;
+    transformed.y+=lift*smoothstep(.036,.140,-transformed.y);
     bool ring=aGrip>2.5;
     vec3 rod=normalize(vec3(swing.x,-1.,swing.y));
     vec2 lag=w.zw*local;

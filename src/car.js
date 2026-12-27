@@ -1,4 +1,6 @@
 import { gripGeometry, gripShader, joinRails } from './grip-mesh.js'
+import { alignScreen, fitCollars, fitPanels } from './saloon-hardware.js'
+import { settleUpholstery } from './saloon-surface.js'
 import { trail, bleed } from './trail.js'
 import { dressSaloon, fittings } from './carriage-print.js';
 import { finishCarriage, saloonSpill, tagDoors } from './carriage.js';
@@ -145,13 +147,21 @@ export function patch(mat, { box, noDiffuse, occ, lit, extraV = '', extraF = '',
         }
       } }\n` + m)
       addDreamLight(s, lit);
+      // Carry reciprocal depth in spare HDR alpha. Leave glass, actors
+      // and the mobile render path alone. Values <= 1 have no depth tag.
+      if (lit.saloon && !lit.c.small && !mat.transparent) {
+        s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',
+          'gl_FragColor.a=1.+gl_FragCoord.w;\n#include <tonemapping_fragment>')
+      }
     }
   }; mat.customProgramCacheKey = () => [box, noDiffuse, occ, lit && [lit.K, lit.n, lit.lamp, lit.off, lit.saloon, lit.tube].join(), preF, extraV, String(extraF)].join('|'); return mat;
 }
 export async function car(scene, bin, M, L, ctx, train, dark) {
   const doors = new THREE.Vector2(); // x = side (-1/+1), y = fraction open
   const [f, e] = dark ? ['_p', '_n'] : ['', '_e'];
-  const [lb, lr, eb, er, fl, flr, wall, ceil, moq, st, str, grey, tan, prints, net] = await Promise.all([tex(`lm_big${f}.webp`, { ch: 1 }), tex(`lm_rest${f}.webp`, { ch: 1 }), tex(`lm_big${e}.webp`, { ch: 1 }), tex(`lm_rest${e}.webp`, { ch: 1 }), tex('floor.webp', { tile: 1, aniso: 8 }), tex('floor_r.webp', { tile: 1, data: 1 }), tex('wall.webp', { tile: 1 }), tex('ceil.webp', { tile: 1 }), tex('moquette.webp', { tile: 1, aniso: 8 }), tex('steel.webp', { tile: 1 }), tex('steel_r.webp', { tile: 1, data: 1 }), tex('grey.webp', { tile: 1 }), tex('tan.webp', { tile: 1 }), tex('prints.webp', { aniso: 8 }), tex('mesh.png', { tile: 1 })]);
+  const [lb, lr, eb, er, fl, flr, wall, ceil, moq, st, str, grey, tan, prints, net, metalWear, vinylWear] = await Promise.all([tex(`lm_big${f}.webp`, { ch: 1 }), tex(`lm_rest${f}.webp`, { ch: 1 }), tex(`lm_big${e}.webp`, { ch: 1 }), tex(`lm_rest${e}.webp`, { ch: 1 }), tex('floor.webp', { tile: 1, aniso: 8 }), tex('floor_r.webp', { tile: 1, data: 1 }), tex('wall.webp', { tile: 1 }), tex('ceil.webp', { tile: 1 }), tex('moquette.webp', { tile: 1, aniso: 8 }), tex('steel.webp', { tile: 1 }), tex('steel_r.webp', { tile: 1, data: 1 }), tex('grey.webp', { tile: 1 }), tex('tan.webp', { tile: 1 }), tex('prints.webp', { aniso: 8 }), tex('mesh.png', { tile: 1 }),
+    tex(ctx.small?'saloon-metal_s.webp':'saloon-metal.webp', {tile:1,data:1,aniso:4}),
+    tex(ctx.small?'saloon-vinyl_s.webp':'saloon-vinyl.webp', {tile:1,data:1,aniso:4})]);
   if (ctx.small) {
     // Four 2K light maps were occupying ~85 MiB with mipmaps.
     for (const map of [lb,lr,eb,er]) await compact(map, 1024)
@@ -170,16 +180,27 @@ export async function car(scene, bin, M, L, ctx, train, dark) {
     const lm = m.lm; if (k.startsWith('proto_')) continue; const g = mesh(bin, m, k === 'screen' || k === 'led'), mt = T[k]; if (!mt) { console.warn('no material', k); continue }
     if (lm) { part[k] = lm; mt.lightMap = lm === 'big' ? eb : er; mt.lightMapIntensity = 6 * Math.PI }
     if (KIND[k]) mt.defines.KRM = KIND[k]; if (mt.isMeshStandardMaterial && k !== 'glass' && k !== 'acrylic') patch(mt, { lit: LT, box: boxed.has(k), noDiffuse: !!lm, occ: !!lm, preV: lm ? 'attribute float aCar; varying float vCar;' : '', extraV: lm ? 'vCar=aCar;' : '', preF: lm ? OCC(train.K) : '', uniforms: lm ? { uFull: full[lm], uOcc: { value: train.occ } } : {}, extraF: lm ? f => f.replace('#include <lights_fragment_end>', `{ float occ=clamp(dot(krlLight(lightMap,vLightMapUv).rgb,vec3(3.2)),.10,1.); radiance*=occ; }\n#include <lights_fragment_end>`) : '' });
-    finishCarriage(mt, k, doors, ctx.small);
+    finishCarriage(mt, k, doors, ctx.small, k==='floor' ? vinylWear : metalWear);
     const geo = tagDoors(metres(g), k);
-    if (k === 'chrome') joinRails(geo)
+    alignScreen(geo,k)
+    if (k === 'moquette') settleUpholstery(geo)
+    if (k === 'chrome') {
+      joinRails(geo)
+      fitCollars(geo,ctx.small)
+    }
     if (LEAF.has(k)) split(geo, mt, leaf); const o = train.add(scene, geo, mt, k === 'glass' || k === 'acrylic' ? 5 : 0); o.name = k; if (k === 'screen') T.scr = o;
   }
   train.exterior = platformSide(scene, train, doors, st, ctx);
   const detailed = fittings(prints);
+  fitPanels(detailed.geometry,ctx.small)
   train.add(scene, detailed.geometry, patch(detailed.material, { lit: LT })).name = 'fittings';
   const K = train.K, n = L.straps.length
-  const base = L.straps.map(s => new THREE.Matrix4().makeRotationY(s[2] ? 0 : Math.PI / 2).setPosition(s[0], 1.9, -s[1]))
+  // The centreline passes underneath each vestibule crossbar. Separate
+  // its unoccupied pairs around the hanger, leaving 53 cm at head height.
+  const base = L.straps.map(([x,z,cross,held]) => {
+    if (cross && !held) x = Math.sign(x)*(Math.abs(x)<.3 ? .326 : .574)
+    return new THREE.Matrix4().makeRotationY(cross ? 0 : Math.PI/2).setPosition(x,1.9,-z)
+  })
   const hold = new THREE.InstancedBufferAttribute(new Float32Array(n*K), 1)
   const ph = new THREE.InstancedBufferAttribute(Float32Array.from({ length: n*K }, (_, i) => (i%n)*1.7%6.3), 1)
   const unheld = new THREE.InstancedBufferAttribute(new Float32Array(n*(K-1)), 1)

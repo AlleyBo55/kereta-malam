@@ -47,7 +47,7 @@ function architecture(k){
   }
   // Exposed air return, pipework, cable ladders and suspended task lights.
   for(const x of [-4.82,1.36]){
-    k.with({step:.16}).rod(x,3.06,-7.6,x,3.06,11.3,.217,0x9ba5a1,16)
+    k.mat('duct').with({step:.16}).rod(x,3.06,-7.6,x,3.06,11.3,.217,0x9ba5a1,16)
     for(let z=-7.1;z<11;z+=1.1) k.rod(x,3.06,z,x,3.06,z+.033,.229,0x505352,16)
   }
   for(const x of [-.96,-.86,4.33,4.52])k.rod(x,3.15,-7.6,x,3.15,11.3,.038,x<0?0x984332:ink)
@@ -75,6 +75,60 @@ function architecture(k){
     light.box(0,0,0,l,.105,.124,ink)
     light.with({power:warm(z)?34:42}).box(0,-.054,0,l-.046,.018,.108,warm(z)?-0xffc07a:-0xe2f1f2)
   }
+}
+
+// The exposed services run between the slab and the suspended luminaires.
+// One additional rigid batch keeps the original vertex-lighting indices intact.
+function services({k:batch,finish}) {
+  const k=batch.with({step:2})
+  const steel=k.mat('brushed'), painted=k.mat('powder'), jacket=k.mat('rubber')
+  for(const x of [-4.82,1.36]){
+    // Saddle outlets face the aisle. Seat the neck through the curved duct
+    // wall and inset the dark throat behind six pitched damper blades.
+    for(const z of [-3.25,.05,3.35,6.65,9.95]){
+      const g=k.group(x,3.06,z,0,0,x>0?-.54:.54)
+      const frame=g.mat('powder')
+      frame.box(0,-.213,0,.236,.086,.600,0x535b5c)
+      frame.box(0,-.256,0,.266,.022,.638,0xabb3b0)
+      g.box(0,-.268,0,.213,.008,.590,0x111819)
+      for(let i=0;i<6;i++)frame.box((i-2.5)*.034,-.278,0,.009,.027,.585,0x929a99,0,0,.46)
+      if(!k.small)for(const side of [-1,1]) {
+        frame.box(0,-.280,.104*side,.214,.024,.009,0xb0bab8)
+        for(const edge of [-1,1])g.rod(edge*.117,-.266,side*.303,edge*.117,-.271,side*.303,.004,chrome,6)
+      }
+    }
+    for(let i=1;i<17;i+=3){
+      const z=-7.1+1.1*i+.0165
+      painted.box(x,2.815,z,.594,.035,.042,0x656c6b)
+      for(const s of [-1,1]){
+        const u=x+s*.259
+        steel.rod(u,2.783,z,u,3.48,z,.007,0x707a7a,6)
+        painted.box(u,3.466,z,.086,.031,.067,ink)
+        if(!k.small)steel.rod(u,2.782,z,u,2.799,z,.014,0x7c8888,6)
+      }
+    }
+  }
+  // Tied cable runs resting on the ladder rungs. A flexible drop feeds
+  // each of the three pendants closest to the tray.
+  for(const [x,r,color] of [[-1.81,.023,0x353739],[-1.763,.019,0x596d74],[-1.71,.022,0x2b3335],[-1.61,.017,0x764d38]]){
+    jacket.rod(x,3.015+r,-7.61,x,3.015+r,11.34,r,color,8)
+  }
+  for(let i=1;i<62;i+=9){
+    const z=-7+i*.29
+    painted.box(-1.705,2.946,z,.52,.027,.038,0x454b4c)
+    for(const x of [-1.92,-1.49])steel.rod(x,2.92,z,x,3.48,z,.006,0x818c8c,6)
+    jacket.box(-1.708,3.06,z,.271,.01,.026,ink)
+  }
+  for(const z of [6.5,3,-.6]){
+    painted.box(-1.472,3.006,z,.12,.106,.18,0x585957)
+    jacket.tube([[-1.47,2.96,z],[-1.47,2.88,z+.027],[-1.40,2.745,z+.062],[-1.335,2.68,z],[-1.335,2.62,z]],.008,0x242628,6,2)
+    painted.box(-1.335,2.625,z,.054,.028,.06,0x727878)
+  }
+  // Diffuse ceiling bounce in the two existing circuits. The new metals
+  // still receive the room probes and actual line-light highlights.
+  const {shadeA,shadeB}=finish()
+  shadeA.fill(52)
+  shadeB.fill(14)
 }
 
 // Low cupboards under the windows: files, a printer and whatever nobody has
@@ -343,6 +397,7 @@ export async function createOffice(scene,small,light,hdr=true,canBuild=()=>true)
   await yieldBuild()
   const built=finish(light.vertex)
   await yieldBuild()
+  services(look.kit(root))
   root.traverse(obj=>obj.layers.set(OFFICE_LAYER))
   function show(cam,on){
     root.visible=on

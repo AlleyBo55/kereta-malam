@@ -29,25 +29,3 @@
   #walkMark span {top:15px;font-size:10px;padding:3px 5px}
 }
 .finished #walkMark,body:not(.in) #walkMark {display:none}
-
-#mission {margin-top:15px;padding-left:13px;border-left:2px solid var(--signal);color:#e0e7e5;font:400 clamp(13px,1.08vw,16px)/1.53 system-ui;max-width:48ch}
-#mission strong {color:#fff;font-weight:650}
-#walkHint {color:#bdcfc9;font-size:.93em}
-#testAudio {vertical-align:middle;border:0;background:none;padding:0 10px 0 0;font:500 13px/40px system-ui;color:#e2ded6;text-decoration:underline;text-underline-offset:4px}
-#testAudio:hover{color:var(--signal)}
-body:not(.commute) #mission,body:not(.commute) #testAudio{display:none}
-@media(max-height:770px){#start h1{font-size:min(14vh,108px);margin:9px 0}#start{gap:12px;padding-top:14px;padding-bottom:18px}#mission{margin-top:10px}#boarding{margin-top:15px}}
-@media(max-width:560px){#testAudio{font-size:12px}}
-
-#testAudio::before {content:"♫";margin-right:7px;font-size:14px;color:var(--signal)}
-#testAudio[aria-pressed="false"]::before {color:currentColor}
-@media(min-width:811px) and (max-height:675px) {
-  #start {padding-block:10px;gap:8px}
-  #start h1 {font-size:min(12.6vh,84px);margin-block:8px}
-  #start #premise {font-size:14px;line-height:1.4;max-width:48ch}
-  #mission {font-size:13px;margin-top:8px}
-  #boarding {margin-top:10px}
-}
-@media(max-width:392px) {
-  #testAudio::before {margin-right:4px}
-}
